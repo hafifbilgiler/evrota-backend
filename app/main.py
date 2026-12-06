@@ -20,6 +20,7 @@ EVrota backend
   GET/PUT /me/sessions              şarj kayıtları senkronu
   GET  /me/analysis                 AI profil analizi (tasarruf, batarya, saat önerileri)
   POST /stations/{id}/rating · GET /stations/{id}/ratings   istasyon puanı, etiketler, yorumlar
+  POST /stations/{id}/ratings/report                          yorumu bildir (uygunsuz içerik)
   POST /route/plan                  şarj duraklı rota planı (araca, mevsime, rezerve göre)
   POST /agent/chat                   AI EV asistanı (Gemini + EVrota verisiyle fonksiyon çağrısı)
   PUT/DELETE /me/push               bildirim anahtarı (FCM) ve bildirim tercihleri
@@ -44,13 +45,13 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from . import agent, auth, cache, campaign, config, db, google_auth, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, watch
+from . import agent, auth, cache, campaign, config, db, google_auth, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, watch
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.19.2"
+VERSION = "0.20.0"
 
 
 @asynccontextmanager
@@ -282,19 +283,21 @@ async def operators(_: str = Depends(auth.require_device)):
 
 
 @app.get("/stations")
-async def stations(lat: float, lng: float, radius: int = 5000, operator: Optional[str] = None,
+async def stations(lat: float, lng: float, radius: int = 5000, operator: Optional[str] = None, fast: int = 0,
                    _: str = Depends(auth.require_device)):
     if not (-90 <= lat <= 90 and -180 <= lng <= 180):
         raise HTTPException(400, "Geçersiz konum")
     if operator and operator not in places.OPERATOR_NAMES:
         raise HTTPException(400, "Geçersiz operatör")
-    return await _stations_payload(lat, lng, radius, operator)
+    return await _stations_payload(lat, lng, radius, operator, fast=bool(fast))
 
 
-async def _stations_payload(lat: float, lng: float, radius: int, operator: Optional[str]) -> dict:
-    """/stations ve AI asistanı aynı önbelleği ve günlük Places sınırını paylaşır."""
+async def _stations_payload(lat: float, lng: float, radius: int, operator: Optional[str], fast: bool = False) -> dict:
+    """/stations ve AI asistanı aynı önbelleği ve günlük Places sınırını paylaşır.
+    fast: geniş mesafede uygulamanın çemberi parçalara bölerek yaptığı aramalar (parça başı tek Google çağrısı)."""
     radius = max(1000, min(radius, 30000))
-    cell = f"{round(lat, 2)}:{round(lng, 2)}:{radius}:{operator or '*'}"
+    fast = fast and not operator
+    cell = f"{round(lat, 2)}:{round(lng, 2)}:{radius}:{operator or '*'}" + (":f" if fast else "")
     key, stale_key = f"st:{cell}", f"st_stale:{cell}"
 
     cached = await cache.get_json(key)
@@ -309,7 +312,7 @@ async def _stations_payload(lat: float, lng: float, radius: int, operator: Optio
     if over_cap:
         log.warning("Günlük Places sınırı aşıldı (%d)", used)
 
-    found = None if over_cap else await places.search_stations(lat, lng, radius, operator)
+    found = None if over_cap else await places.search_stations(lat, lng, radius, operator, fast=fast)
     if found is not None:
         # Sayfalı aramada fazladan yapılan Google çağrıları da günlük sınıra sayılır
         for _ in range(max(0, found["calls"] - 1)):
@@ -582,6 +585,35 @@ async def rate_station(station_id: str, body: RatingIn, owner: str = Depends(aut
     comment = (body.comment or "").strip() or None
     await db.put_rating(station_id, owner, body.stars, tags, comment)
     return {"ok": True, "summary": await db.rating_summary(station_id, owner)}
+
+
+class CommentReportIn(BaseModel):
+    comment: str = Field(min_length=1, max_length=280)
+    at: int = 0                      # yorumun yazılma zamanı (ms, GET /ratings yanıtındaki "at")
+    reason: str = Field(max_length=20)
+
+
+_REPORT_REASONS = {"hakaret": "Hakaret / uygunsuz", "spam": "Reklam / spam", "yanlis": "Yanlış bilgi",
+                   "kisisel": "Kişisel bilgi", "diger": "Diğer"}
+
+
+@app.post("/stations/{station_id}/ratings/report")
+async def report_comment(station_id: str, body: CommentReportIn, owner: str = Depends(auth.require_owner)):
+    """Yorumu bildir. Aynı yorumu COMMENT_HIDE_REPORTS kadar farklı kişi bildirirse herkese gizlenir; her bildirim Slack'e gider."""
+    if not db.ready():
+        raise HTTPException(503, "Şu an bildirim alınamıyor")
+    reason = body.reason if body.reason in _REPORT_REASONS else "diger"
+    if await cache.incr(f"crep:{owner}:{int(time.time() // 3600)}", 3700) > 20:
+        raise HTTPException(429, "Çok fazla bildirim, biraz sonra tekrar dene")
+    r = await db.report_comment(station_id, body.at, body.comment.strip(), owner, reason)
+    if r is None:
+        raise HTTPException(404, "Yorum bulunamadı")
+    if not r.get("self"):
+        hidden = r["reports"] >= config.COMMENT_HIDE_REPORTS
+        await slack.send(f":triangular_flag_on_post: EVrota yorum bildirimi ({_REPORT_REASONS[reason]})\n"
+                         f"İstasyon: {station_id}\nYorum: {body.comment.strip()[:280]}\n"
+                         f"Bildirim sayısı: {r['reports']}" + (" (artık gizli)" if hidden else ""))
+    return {"ok": True}
 
 
 @app.get("/stations/{station_id}/ratings")

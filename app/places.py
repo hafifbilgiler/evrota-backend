@@ -140,7 +140,8 @@ async def _text_pages(client, query: str, lat: float, lng: float, radius: int, p
     return found, bool(token), calls
 
 
-async def search_stations(lat: float, lng: float, radius: int, operator: Optional[str] = None) -> Optional[dict]:
+async def search_stations(lat: float, lng: float, radius: int, operator: Optional[str] = None,
+                          fast: bool = False) -> Optional[dict]:
     """
     Yakındaki şarj istasyonları. Hata olursa None döner.
     Dönüş: {"stations": [...], "capped": bool (daha fazlası olabilir), "calls": Google çağrı sayısı}
@@ -148,6 +149,8 @@ async def search_stations(lat: float, lng: float, radius: int, operator: Optiona
     - Firma yoksa: önce yakınlık sıralı 20 istasyon (searchNearby). 20'nin tamamı dolduysa ve yarıçap
       genişse metin aramasıyla sayfa sayfa 60'a kadar genişletilir; böylece firma sayıları da doğru çıkar.
     - Firma varsa: "<firma> şarj istasyonu" metin araması, 60'a kadar, sonra firmaya göre süzülür.
+    - fast=True: sadece yakınlık sıralı 20 istasyon (tek çağrı). Uygulama geniş mesafede çemberi
+      parçalara bölüp her parça için bunu ister; metin aramasıyla genişletme yapılmaz.
     """
     if not config.GOOGLE_PLACES_API_KEY:
         log.error("GOOGLE_PLACES_API_KEY tanımlı değil")
@@ -167,7 +170,7 @@ async def search_stations(lat: float, lng: float, radius: int, operator: Optiona
                     return None
                 raw = data.get("places", [])
                 if len(raw) >= 20:
-                    if radius > 3000:
+                    if radius > 3000 and not fast:
                         more, capped, c = await _text_pages(client, "elektrikli araç şarj istasyonu", lat, lng, radius, 3)
                         calls += c
                         raw += more

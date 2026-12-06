@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: api
-          image: docker.io/hafifbilgiler/evrota-backend:0.19.2
+          image: docker.io/hafifbilgiler/evrota-backend:0.20.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
@@ -28,6 +28,9 @@ spec:
             - name: PREMIUM_COMP_EMAILS          # hediye Premium (Play inceleme hesabı, ekip); secret'ta yoksa kapalı
               valueFrom:
                 secretKeyRef: { name: evrota-secrets, key: PREMIUM_COMP_EMAILS, optional: true }
+            - name: SLACK_SUPPORT_WEBHOOK        # yorum bildirimleri ve destek; secret'ta yoksa Slack'e gönderilmez
+              valueFrom:
+                secretKeyRef: { name: evrota-secrets, key: SLACK_SUPPORT_WEBHOOK, optional: true }
             - name: GOOGLE_PLACES_API_KEY
               valueFrom:
                 secretKeyRef: { name: evrota-secrets, key: GOOGLE_PLACES_API_KEY }

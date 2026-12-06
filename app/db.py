@@ -53,6 +53,16 @@ CREATE TABLE IF NOT EXISTS station_ratings (
     PRIMARY KEY (station_id, owner)
 );
 CREATE INDEX IF NOT EXISTS station_ratings_station ON station_ratings (station_id, created_at DESC);
+-- Yorum bildirimleri (Google Play kullanıcı içeriği politikası). Yorum: istasyon + yazan sahibin satırı.
+CREATE TABLE IF NOT EXISTS rating_reports (
+    station_id  TEXT NOT NULL,
+    author      TEXT NOT NULL,
+    reporter    TEXT NOT NULL,
+    reason      TEXT NOT NULL,
+    comment     TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (station_id, author, reporter)
+);
 -- Favoriler, ayarlar gibi küçük kullanıcı verileri
 CREATE TABLE IF NOT EXISTS user_data (
     owner       TEXT NOT NULL,
@@ -250,6 +260,7 @@ async def delete_user(uid: str) -> None:
             await c.execute("DELETE FROM push_tokens WHERE owner=$1", owner)
             await c.execute("DELETE FROM premium_subs WHERE owner=$1", owner)
             await c.execute("DELETE FROM station_ratings WHERE owner=$1", owner)
+            await c.execute("DELETE FROM rating_reports WHERE author=$1 OR reporter=$1", owner)
             await c.execute("DELETE FROM users WHERE id=$1", uid)   # refresh_tokens CASCADE
 
 
@@ -281,9 +292,11 @@ async def rating_summary(station_id: str, owner: Optional[str] = None) -> dict:
         agg = await c.fetchrow("SELECT count(*) AS n, avg(stars)::float AS avg FROM station_ratings WHERE station_id=$1", station_id)
         tags = await c.fetch("""SELECT t, count(*) AS n FROM station_ratings, unnest(tags) AS t
                                 WHERE station_id=$1 GROUP BY t ORDER BY n DESC""", station_id)
-        recent = await c.fetch("""SELECT stars, tags, comment, created_at FROM station_ratings
-                                  WHERE station_id=$1 AND comment IS NOT NULL AND comment <> ''
-                                  ORDER BY created_at DESC LIMIT 10""", station_id)
+        recent = await c.fetch("""SELECT r.stars, r.tags, r.comment, r.created_at FROM station_ratings r
+                                  WHERE r.station_id=$1 AND r.comment IS NOT NULL AND r.comment <> ''
+                                    AND (SELECT count(*) FROM rating_reports x
+                                         WHERE x.station_id=r.station_id AND x.author=r.owner) < $2
+                                  ORDER BY r.created_at DESC LIMIT 10""", station_id, config.COMMENT_HIDE_REPORTS)
         mine = await c.fetchrow("SELECT stars, tags, comment FROM station_ratings WHERE station_id=$1 AND owner=$2",
                                 station_id, owner) if owner else None
     return {"count": agg["n"], "avg": round(agg["avg"], 1) if agg["avg"] else None,
@@ -344,3 +357,23 @@ async def latest_premium(owner: str) -> Optional[dict]:
                                   test, extract(epoch FROM checked_at)::bigint AS checked
                                   FROM premium_subs WHERE owner=$1 ORDER BY expires_at DESC LIMIT 1""", owner)
     return dict(row) if row else None
+
+
+async def report_comment(station_id: str, at_ms: int, comment: str, reporter: str, reason: str) -> Optional[dict]:
+    """Yorumu bildir. Yorum, istasyon + yazılma zamanı (ms) + metinle bulunur. Dönüş: {author, reports} ya da None."""
+    async with _pool.acquire() as c:
+        row = await c.fetchrow("""SELECT owner, comment FROM station_ratings
+                                  WHERE station_id=$1 AND comment=$2
+                                  ORDER BY abs(extract(epoch FROM created_at) * 1000 - $3) LIMIT 1""",
+                               station_id, comment, float(at_ms))
+        if not row:
+            return None
+        if row["owner"] == reporter:
+            return {"author": row["owner"], "reports": 0, "self": True}
+        await c.execute("""INSERT INTO rating_reports (station_id, author, reporter, reason, comment)
+                           VALUES ($1,$2,$3,$4,$5) ON CONFLICT (station_id, author, reporter)
+                           DO UPDATE SET reason=EXCLUDED.reason, created_at=now()""",
+                        station_id, row["owner"], reporter, reason, row["comment"])
+        n = await c.fetchval("SELECT count(*) FROM rating_reports WHERE station_id=$1 AND author=$2",
+                             station_id, row["owner"])
+    return {"author": row["owner"], "reports": int(n)}
