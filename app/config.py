@@ -32,6 +32,12 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")            # asista
 NEWS_GEMINI_MODEL = os.getenv("NEWS_GEMINI_MODEL", GEMINI_MODEL)          # haber özetleme (ucuz model varsa env ile)
 GEMINI_THINKING_LEVEL = os.getenv("GEMINI_THINKING_LEVEL", "low")
 # Ücretsiz Premium verilen Google hesapları (Play inceleme hesabı, ekip). Virgülle; k8s secret: PREMIUM_COMP_EMAILS
+# Izgara tarama (çember içindeki tüm istasyonlar, katalog PostgreSQL'de). Kapatmak için STATIONS_GRID=false
+STATIONS_GRID = os.getenv("STATIONS_GRID", "true").lower() == "true"
+GRID_REQ_BUDGET = int(os.getenv("GRID_REQ_BUDGET", "12"))      # bir istekte beklenen en fazla Google çağrısı
+GRID_BG_PER_MIN = int(os.getenv("GRID_BG_PER_MIN", "30"))      # arka plan taraması, dakikada en fazla çağrı
+GRID_AVAIL_TTL = int(os.getenv("GRID_AVAIL_TTL", "300"))       # yakın hücrelerde doluluk yenileme aralığı (sn)
+GRID_AVAIL_NEAR_M = int(os.getenv("GRID_AVAIL_NEAR_M", "1500"))  # doluluğu canlı tutulan yarıçap (m)
 # Slack: yorum bildirimleri ve (sonraki sürümde) canlı destek yönlendirmeleri. Boşsa Slack'e gönderilmez.
 SLACK_SUPPORT_WEBHOOK = os.getenv("SLACK_SUPPORT_WEBHOOK", "")
 COMMENT_HIDE_REPORTS = int(os.getenv("COMMENT_HIDE_REPORTS", "3"))      # bu kadar farklı kişi bildirirse yorum gizlenir

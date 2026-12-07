@@ -45,13 +45,13 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from . import agent, auth, cache, campaign, config, db, google_auth, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, watch
+from . import agent, auth, cache, campaign, config, db, google_auth, grid, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, watch
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.20.1"
+VERSION = "0.21.0"
 
 
 @asynccontextmanager
@@ -296,6 +296,11 @@ async def _stations_payload(lat: float, lng: float, radius: int, operator: Optio
     """/stations ve AI asistanı aynı önbelleği ve günlük Places sınırını paylaşır.
     fast: geniş mesafede uygulamanın çemberi parçalara bölerek yaptığı aramalar (parça başı tek Google çağrısı)."""
     radius = max(1000, min(radius, 30000))
+    if config.STATIONS_GRID and db.ready():
+        try:
+            return await _grid_payload(lat, lng, radius, operator)
+        except Exception as e:
+            log.warning("Izgara taraması başarısız, eski yönteme dönülüyor: %s", e)
     fast = fast and not operator
     cell = f"{round(lat, 2)}:{round(lng, 2)}:{radius}:{operator or '*'}" + (":f" if fast else "")
     key, stale_key = f"st:{cell}", f"st_stale:{cell}"
@@ -335,6 +340,21 @@ async def _stations_payload(lat: float, lng: float, radius: int, operator: Optio
         await _attach_reports(payload["stations"])
         return payload
     raise HTTPException(503, "İstasyon bilgisi şu an alınamıyor")
+
+
+async def _grid_payload(lat: float, lng: float, radius: int, operator: Optional[str]) -> dict:
+    """Çember içindeki tüm istasyonlar (katalog + ızgara taraması). complete=false: bir kısmı arka planda taranıyor."""
+    res = await grid.stations_in_circle(lat, lng, radius, operator)
+    payload = {"stations": res["stations"], "capped": False, "complete": res["complete"], "grid": True,
+               "fetched": int(time.time()), "stale": False}
+    if operator:
+        allr = await grid.stations_in_circle(lat, lng, radius, None)
+        payload["operatorCounts"] = _counts(allr["stations"])
+    else:
+        payload["operatorCounts"] = _counts(res["stations"])
+    payload["countsCapped"] = not res["complete"]
+    await _attach_reports(payload["stations"])
+    return payload
 
 
 # ── Kullanıcı bildirimleri ─────────────────────────────────────

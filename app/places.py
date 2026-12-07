@@ -195,6 +195,28 @@ async def search_stations(lat: float, lng: float, radius: int, operator: Optiona
         return None
 
 
+async def nearby_once(client: httpx.AsyncClient, lat: float, lng: float, radius: int) -> Optional[list]:
+    """Tek yakın arama (en yakın 20, mesafe sıralı). Izgara taraması kullanır. Hata olursa None."""
+    if not config.GOOGLE_PLACES_API_KEY:
+        return None
+    body = {"includedTypes": ["electric_vehicle_charging_station"], "maxResultCount": 20,
+            "rankPreference": "DISTANCE", "languageCode": "tr",
+            "locationRestriction": {"circle": {"center": {"latitude": lat, "longitude": lng}, "radius": float(radius)}}}
+    try:
+        data = await _post(client, "https://places.googleapis.com/v1/places:searchNearby", body, _FIELDS)
+    except Exception as e:
+        log.warning("Places hatası: %s", e)
+        return None
+    if data is None:
+        return None
+    out = []
+    for p in data.get("places", []):
+        st = normalize(p, lat, lng)
+        if st and st["id"]:
+            out.append(st)
+    return out
+
+
 _DETAIL_FIELDS = "id,displayName,formattedAddress,location,evChargeOptions,googleMapsUri"
 
 

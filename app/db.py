@@ -53,6 +53,27 @@ CREATE TABLE IF NOT EXISTS station_ratings (
     PRIMARY KEY (station_id, owner)
 );
 CREATE INDEX IF NOT EXISTS station_ratings_station ON station_ratings (station_id, created_at DESC);
+-- İstasyon kataloğu: Google'dan gelen her istasyon burada birikir (konum kalıcı, doluluk son bilinen).
+-- Geniş/yoğun bölgelerde Google'ın 20'lik sınırına takılmadan "çember içindeki tüm istasyonlar" buradan gelir.
+CREATE TABLE IF NOT EXISTS stations (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    operator    TEXT NOT NULL,
+    address     TEXT NOT NULL DEFAULT '',
+    lat         DOUBLE PRECISION NOT NULL,
+    lng         DOUBLE PRECISION NOT NULL,
+    connectors  JSONB NOT NULL DEFAULT '[]',
+    total       INTEGER NOT NULL DEFAULT 0,
+    available   INTEGER,
+    max_kw      INTEGER NOT NULL DEFAULT 0,
+    updated     BIGINT,
+    rating      DOUBLE PRECISION,
+    rating_n    INTEGER NOT NULL DEFAULT 0,
+    maps_uri    TEXT,
+    first_seen  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_seen   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS stations_latlng ON stations (lat, lng);
 -- Yorum bildirimleri (Google Play kullanıcı içeriği politikası). Yorum: istasyon + yazan sahibin satırı.
 CREATE TABLE IF NOT EXISTS rating_reports (
     station_id  TEXT NOT NULL,
@@ -377,3 +398,47 @@ async def report_comment(station_id: str, at_ms: int, comment: str, reporter: st
         n = await c.fetchval("SELECT count(*) FROM rating_reports WHERE station_id=$1 AND author=$2",
                              station_id, row["owner"])
     return {"author": row["owner"], "reports": int(n)}
+
+
+# ── İstasyon kataloğu ─────────────────────────────────────────
+async def upsert_stations(items: list) -> None:
+    """Google sonuçlarını kataloğa yazar (aynı istasyon gelirse günceller)."""
+    if not items or _pool is None:
+        return
+    rows = [(s["id"], s["name"][:200], s["operator"], (s.get("address") or "")[:300], s["lat"], s["lng"],
+             json.dumps(s.get("connectors") or [], ensure_ascii=False), int(s.get("totalCount") or 0),
+             s.get("availableCount"), int(s.get("maxKw") or 0), s.get("updated"), s.get("rating"),
+             int(s.get("ratingCount") or 0), s.get("mapsUri")) for s in {x["id"]: x for x in items if x.get("id")}.values()]
+    rows.sort(key=lambda r: r[0])        # aynı sırada kilit: eşzamanlı taramalarda kilitlenme olmasın
+    for attempt in range(3):
+        try:
+            await _upsert_rows(rows)
+            return
+        except Exception as e:
+            if attempt == 2:
+                log.warning("Katalog yazılamadı: %s", e)
+
+
+async def _upsert_rows(rows: list) -> None:
+    async with _pool.acquire() as c:
+        await c.executemany("""INSERT INTO stations (id, name, operator, address, lat, lng, connectors, total, available,
+                                   max_kw, updated, rating, rating_n, maps_uri)
+                               VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14)
+                               ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, operator=EXCLUDED.operator,
+                                   address=EXCLUDED.address, lat=EXCLUDED.lat, lng=EXCLUDED.lng,
+                                   connectors=EXCLUDED.connectors, total=EXCLUDED.total, available=EXCLUDED.available,
+                                   max_kw=EXCLUDED.max_kw, updated=EXCLUDED.updated, rating=EXCLUDED.rating,
+                                   rating_n=EXCLUDED.rating_n, maps_uri=EXCLUDED.maps_uri, last_seen=now()""", rows)
+
+
+async def stations_in_box(lat1: float, lat2: float, lng1: float, lng2: float) -> list:
+    """Dikdörtgen içindeki katalog istasyonları (uygulamanın beklediği biçimde, mesafesiz)."""
+    if _pool is None:
+        return []
+    async with _pool.acquire() as c:
+        rows = await c.fetch("""SELECT * FROM stations WHERE lat BETWEEN $1 AND $2 AND lng BETWEEN $3 AND $4
+                                  AND last_seen > now() - interval '60 days'""", lat1, lat2, lng1, lng2)
+    return [{"id": r["id"], "name": r["name"], "operator": r["operator"], "address": r["address"],
+             "lat": r["lat"], "lng": r["lng"], "connectors": json.loads(r["connectors"]) if isinstance(r["connectors"], str) else r["connectors"],
+             "totalCount": r["total"], "availableCount": r["available"], "maxKw": r["max_kw"], "updated": r["updated"],
+             "rating": r["rating"], "ratingCount": r["rating_n"], "mapsUri": r["maps_uri"]} for r in rows]
