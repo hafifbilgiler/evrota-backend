@@ -51,7 +51,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.20.0"
+VERSION = "0.20.1"
 
 
 @asynccontextmanager
@@ -637,6 +637,10 @@ class RouteIn(BaseModel):
     startSoc: int = Field(default=80, ge=5, le=100)
     reserveSoc: int = Field(default=10, ge=5, le=30)
     minKw: int = Field(default=50, ge=22, le=350)
+    arriveSoc: Optional[int] = Field(default=None, ge=5, le=80)   # varışta en az kalsın (%)
+    avoidHighways: bool = False
+    avoidTolls: bool = False
+    avoidFerries: bool = False
 
 
 @app.post("/route/plan")
@@ -653,7 +657,9 @@ async def route_plan(body: RouteIn, request: Request, device: str = Depends(auth
         raise HTTPException(400, "Varış yeri gerekli")
     lim = config.ROUTE_DAILY_LIMIT_PREMIUM if await premium.is_premium(auth.owner_of(request)) else None
     res = await route_planner.plan(device, origin, dest, body.vehicleId, body.startSoc, body.reserveSoc, body.minKw,
-                                   body.routeIndex, lim)
+                                   body.routeIndex, lim, arrive_soc=body.arriveSoc,
+                                   avoid={"avoidHighways": body.avoidHighways, "avoidTolls": body.avoidTolls,
+                                          "avoidFerries": body.avoidFerries})
     if "error" in res:
         raise HTTPException(422, res["error"])
     return res

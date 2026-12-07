@@ -81,10 +81,13 @@ def _project(pts: list, cum: list, p) -> tuple:
     return cum[bi], best
 
 
-async def _routes(client, origin: dict, dest: dict) -> list:
-    """Ana rota + Google'ın önerdiği alternatifler (en fazla 3)."""
+async def _routes(client, origin: dict, dest: dict, avoid: Optional[dict] = None) -> list:
+    """Ana rota + Google'ın önerdiği alternatifler (en fazla 3). avoid: {"avoidTolls","avoidHighways","avoidFerries"}."""
     body = {"origin": origin, "destination": dest, "travelMode": "DRIVE", "computeAlternativeRoutes": True,
             "routingPreference": "TRAFFIC_UNAWARE", "languageCode": "tr", "units": "METRIC"}
+    mods = {k: True for k, v in (avoid or {}).items() if v}
+    if mods:
+        body["routeModifiers"] = mods
     r = await client.post("https://routes.googleapis.com/directions/v2:computeRoutes", json=body,
                           headers={"X-Goog-Api-Key": config.ROUTES_KEY,
                                    "X-Goog-FieldMask": "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.legs.endLocation"})
@@ -194,7 +197,9 @@ def _charge_minutes(v: dict, kw: int, from_pct: float, to_pct: float) -> int:
 
 
 async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str], start_soc: int,
-               reserve: int = 10, min_kw: int = 50, route_index: int = 0, limit: Optional[int] = None) -> dict:
+               reserve: int = 10, min_kw: int = 50, route_index: int = 0, limit: Optional[int] = None,
+               arrive_soc: Optional[int] = None, avoid: Optional[dict] = None) -> dict:
+    """arrive_soc: varışta en az kalması istenen batarya (%). avoid: otoyol / ücretli yol / feribot kullanma."""
     cat = {x["id"]: x for x in news._catalog()}
     v = cat.get(vehicle_id or "")
     if not v:
@@ -203,7 +208,8 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
         return {"error": "Rota planlayıcı şu an kullanılamıyor"}
 
     day = time.strftime("%Y%m%d", time.gmtime())
-    key_src = json.dumps([origin, dest, min_kw], sort_keys=True, ensure_ascii=False)
+    avoid = {k: bool(v) for k, v in (avoid or {}).items() if v}
+    key_src = json.dumps([origin, dest, min_kw] + ([avoid] if avoid else []), sort_keys=True, ensure_ascii=False)
     gkey = "rp:" + hashlib.sha256(key_src.encode()).hexdigest()[:32]
     routes = await cache.get_json(gkey)
     if not routes:
@@ -212,7 +218,7 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
             extra = "" if limit > config.ROUTE_DAILY_LIMIT else " EVrota Premium ile sınırsız rota planlayabilirsin."
             return {"error": f"Bugünkü rota hakkın doldu ({limit}). Yarın tekrar dene.{extra}"}
         async with httpx.AsyncClient(timeout=httpx.Timeout(25.0, connect=5.0)) as client:
-            routes = await _routes(client, origin, dest)
+            routes = await _routes(client, origin, dest, avoid)
         if not routes:
             return {"error": "Rota bulunamadı; varış yerini listeden seç ya da daha açık yaz"}
         await cache.set_json(gkey, routes, 24 * 3600)
@@ -240,10 +246,11 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
     kwh_per_pct = v["batteryKwh"] / 100.0
     total = route["distanceKm"]
 
+    final = max(reserve, arrive_soc or reserve)        # varışta istenen en az batarya
     pos, soc, stops, warnings = 0.0, float(start_soc), [], []
     for _ in range(12):
         reach = pos + (soc - reserve) * km_per_pct
-        if reach >= total:
+        if soc - (total - pos) / km_per_pct >= final:
             break
         window = [s for s in stations if pos + 15 < s["routeKm"] <= reach]
         if not window:
@@ -262,8 +269,8 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
 
         best = max(window, key=score)
         arrive = soc - (best["routeKm"] - pos) / km_per_pct
-        need_to_dest = reserve + 5 + (total - best["routeKm"]) / km_per_pct
-        target = min(80.0, max(arrive + 10, need_to_dest))
+        need_to_dest = max(reserve + 5, final) + (total - best["routeKm"]) / km_per_pct
+        target = min(90.0 if final > 20 else 80.0, max(arrive + 10, need_to_dest))
         mins = _charge_minutes(v, best["maxKw"], arrive, target)
         stops.append({
             "id": best["id"], "name": best["name"], "operator": best["operator"], "address": best["address"],
@@ -294,7 +301,7 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
         "alternatives": [{"index": i, "distanceKm": r["distanceKm"], "durationMin": r["durationMin"],
                           "polyline": r["polyline"]} for i, r in enumerate(routes)],
         "stops": stops, "chargeMin": charge_total, "totalMin": route["durationMin"] + charge_total,
-        "arriveSoc": round(arrive_dest), "kwh": round(kwh_total, 1),
+        "arriveSoc": round(arrive_dest), "arriveTarget": final, "kwh": round(kwh_total, 1),
         "costTl": round(kwh_total * price) if isinstance(price, (int, float)) else None,
         "stationsFound": len(stations), "warnings": warnings,
         "weather": None if temp is None else {"tempC": round(temp), "windKmh": wind},
