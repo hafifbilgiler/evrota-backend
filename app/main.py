@@ -51,7 +51,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.21.0"
+VERSION = "0.21.1"
 
 
 @asynccontextmanager
@@ -265,9 +265,8 @@ async def _attach_counts(payload: dict, lat: float, lng: float, radius: int, ope
 
 
 async def _attach_reports(stations: list) -> None:
-    """Her istasyona son kullanıcı bildirimlerinin özetini ve kullanıcı puanını ekler."""
-    for s in stations:
-        s["reports"] = await _report_summary(s["id"])
+    """Her istasyona son kullanıcı bildirimlerinin özetini ve kullanıcı puanını ekler (Redis'e tek seferde)."""
+    await _report_summaries(stations)
     if stations and db.ready():
         try:
             avgs = await db.rating_avgs([s["id"] for s in stations])
@@ -390,6 +389,35 @@ async def _report_summary(station_id: str) -> dict:
             if out["last"] is None or score > out["last"]:
                 out["last"], out["lastType"] = int(score), t
     return out
+
+
+async def _report_summaries(stations: list) -> None:
+    empty = {"Calisiyor": 0, "Kuyruk": 0, "Arizali": 0, "Kapali": 0, "last": None, "lastType": None}
+    r = cache.client()
+    if r is None or not stations:
+        for s in stations:
+            s["reports"] = dict(empty)
+        return
+    try:
+        cutoff = time.time() - config.REPORT_TTL
+        pipe = r.pipeline(transaction=False)
+        for s in stations:
+            pipe.zrangebyscore(f"rep:{s['id']}", cutoff, "+inf", withscores=True)
+        results = await pipe.execute()
+    except Exception:
+        results = [[] for _ in stations]
+    for s, items in zip(stations, results):
+        out = dict(empty)
+        for raw, score in items or []:
+            try:
+                t = json.loads(raw)["type"]
+            except Exception:
+                continue
+            if t in REPORT_TYPES:
+                out[t] += 1
+                if out["last"] is None or score > out["last"]:
+                    out["last"], out["lastType"] = int(score), t
+        s["reports"] = out
 
 
 @app.post("/stations/{station_id}/reports")

@@ -35,6 +35,8 @@ GEMINI_THINKING_LEVEL = os.getenv("GEMINI_THINKING_LEVEL", "low")
 # Izgara tarama (çember içindeki tüm istasyonlar, katalog PostgreSQL'de). Kapatmak için STATIONS_GRID=false
 STATIONS_GRID = os.getenv("STATIONS_GRID", "true").lower() == "true"
 GRID_REQ_BUDGET = int(os.getenv("GRID_REQ_BUDGET", "12"))      # bir istekte beklenen en fazla Google çağrısı
+GRID_REQ_TIMEOUT = float(os.getenv("GRID_REQ_TIMEOUT", "6"))  # bir istekte taramaya ayrılan en fazla süre (sn); kalanı arka planda
+GRID_SPLIT_NEAR_M = int(os.getenv("GRID_SPLIT_NEAR_M", "6000"))  # bu mesafeden uzak hücreler bölünmez (maliyet)
 GRID_BG_PER_MIN = int(os.getenv("GRID_BG_PER_MIN", "30"))      # arka plan taraması, dakikada en fazla çağrı
 GRID_AVAIL_TTL = int(os.getenv("GRID_AVAIL_TTL", "300"))       # yakın hücrelerde doluluk yenileme aralığı (sn)
 GRID_AVAIL_NEAR_M = int(os.getenv("GRID_AVAIL_NEAR_M", "1500"))  # doluluğu canlı tutulan yarıçap (m)
