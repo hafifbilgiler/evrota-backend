@@ -96,6 +96,9 @@ async def _routes(client, origin: dict, dest: dict, avoid: Optional[dict] = None
         return []
     out = []
     for x in (r.json().get("routes") or [])[:3]:
+        # Çıkış ve varış aynı yerse Google mesafesiz / çizgisiz rota döner: atla (yoksa sunucu hatası olurdu)
+        if not x.get("distanceMeters") or not ((x.get("polyline") or {}).get("encodedPolyline")):
+            continue
         end = ((x.get("legs") or [{}])[-1].get("endLocation") or {}).get("latLng") or {}
         out.append({"distanceKm": round(x["distanceMeters"] / 1000, 1),
                     "durationMin": round(int(str(x.get("duration", "0s")).rstrip("s") or 0) / 60),

@@ -53,7 +53,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.22.0"
+VERSION = "0.22.1"
 
 
 @asynccontextmanager
@@ -746,6 +746,9 @@ async def route_plan(body: RouteIn, request: Request, device: str = Depends(auth
     if body.destPlaceId:
         dest = {"placeId": body.destPlaceId}
     elif body.destLat is not None and body.destLng is not None:
+        # Ev / iş haritadan işaretlendiyse: zaten oradaysa rota yok
+        if abs(body.destLat - body.originLat) < 0.004 and abs(body.destLng - body.originLng) < 0.005:
+            raise HTTPException(422, "Zaten seçtiğin yerin çok yakınındasın")
         dest = {"location": {"latLng": {"latitude": round(body.destLat, 3), "longitude": round(body.destLng, 3)}}}
     elif body.destination and body.destination.strip():
         dest = {"address": body.destination.strip() + ", Türkiye"}
