@@ -253,7 +253,7 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
     pos, soc, stops, warnings = 0.0, float(start_soc), [], []
     for _ in range(12):
         reach = pos + (soc - reserve) * km_per_pct
-        if soc - (total - pos) / km_per_pct >= final:
+        if soc - (total - pos) / km_per_pct >= final - 0.5:   # küçük yuvarlama farkı yüzünden gereksiz durak olmasın
             break
         window = [s for s in stations if pos + 15 < s["routeKm"] <= reach]
         if not window:
@@ -272,8 +272,11 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
 
         best = max(window, key=score)
         arrive = soc - (best["routeKm"] - pos) / km_per_pct
-        need_to_dest = max(reserve + 5, final) + (total - best["routeKm"]) / km_per_pct
-        target = min(90.0 if final > 20 else 80.0, max(arrive + 10, need_to_dest))
+        # Bu duraktan varışa yetecek kadar (+3 pay); yetmiyorsa üst sınıra kadar. Çok kısa (5 dk'lık) duraklar
+        # yerine en az %15 doldurulur: ayrı bir durak daha yapmaktansa bir duraklık şarj daha verimli.
+        need_to_dest = max(reserve + 5, final) + (total - best["routeKm"]) / km_per_pct + 3
+        cap = 90.0 if final > 20 else 80.0
+        target = min(cap, max(arrive + 15, need_to_dest))
         mins = _charge_minutes(v, best["maxKw"], arrive, target)
         stops.append({
             "id": best["id"], "name": best["name"], "operator": best["operator"], "address": best["address"],
@@ -309,7 +312,7 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
         "stationsFound": len(stations), "warnings": warnings,
         "weather": None if temp is None else {"tempC": round(temp), "windKmh": wind},
         "assumptions": (f"Hava {round(temp)}°C" + (f", rüzgâr {wind} km/s" if wind and wind > 30 else "") if temp is not None
-                        else ("Kış" if winter else "Yaz")) + f" · otoyol · menzil ≈ {round(real_range)} km · rezerv %{reserve}",
+                        else ("Kış" if winter else "Yaz")) + f", otoyol, menzil yaklaşık {round(real_range)} km, rezerv %{reserve}",
     }
 
 
