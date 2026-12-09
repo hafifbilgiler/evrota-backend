@@ -21,6 +21,8 @@ EVrota backend
   GET  /me/analysis                 AI profil analizi (tasarruf, batarya, saat önerileri)
   POST /stations/{id}/rating · GET /stations/{id}/ratings   istasyon puanı, etiketler, yorumlar
   POST /stations/{id}/ratings/report                          yorumu bildir (uygunsuz içerik)
+  POST /support/ticket              destek kaydı (istek, şikayet, öneri, arıza, eksik istasyon), Slack bildirimi
+  GET  /support/tickets             kullanıcının kendi destek kayıtları ve cevaplar
   POST /route/plan                  şarj duraklı rota planı (araca, mevsime, rezerve göre)
   POST /agent/chat                   AI EV asistanı (Gemini + EVrota verisiyle fonksiyon çağrısı)
   PUT/DELETE /me/push               bildirim anahtarı (FCM) ve bildirim tercihleri
@@ -51,7 +53,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.21.1"
+VERSION = "0.22.0"
 
 
 @asynccontextmanager
@@ -662,6 +664,52 @@ async def report_comment(station_id: str, body: CommentReportIn, owner: str = De
                          f"İstasyon: {station_id}\nYorum: {body.comment.strip()[:280]}\n"
                          f"Bildirim sayısı: {r['reports']}" + (" (artık gizli)" if hidden else ""))
     return {"ok": True}
+
+
+# ── Destek ────────────────────────────────────────────────────
+SUPPORT_CATEGORIES = {"istek": "İstek", "sikayet": "Şikayet", "oneri": "Öneri",
+                      "ariza": "Arıza ve hata bildirimi", "eksik_istasyon": "Eksik istasyon"}
+
+
+class SupportTicketIn(BaseModel):
+    category: str = Field(max_length=20)
+    message: str = Field(min_length=3, max_length=2000)
+    contact: Optional[str] = Field(default=None, max_length=120)     # isteğe bağlı e-posta / telefon
+    station: Optional[str] = Field(default=None, max_length=160)     # eksik istasyon adı ya da ilgili istasyon
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lng: Optional[float] = Field(default=None, ge=-180, le=180)
+    appVersion: Optional[str] = Field(default=None, max_length=20)
+    device: Optional[str] = Field(default=None, max_length=80)
+
+
+@app.post("/support/ticket")
+async def support_ticket(body: SupportTicketIn, owner: str = Depends(auth.require_owner)):
+    """Uygulama içi destek formu. Kayıt Postgres'e yazılır, Slack kanalına bildirilir; AI değerlendirmesi sonra eklenir."""
+    await _need_db()
+    cat = body.category if body.category in SUPPORT_CATEGORIES else "istek"
+    if await cache.incr(f"sup:{owner}:{int(time.time() // 3600)}", 3700) > 10:
+        raise HTTPException(429, "Çok fazla kayıt gönderdin, biraz sonra tekrar dene")
+    msg = body.message.strip()
+    tid = await db.add_ticket(owner, cat, msg, (body.contact or "").strip() or None,
+                              (body.station or "").strip() or None, body.lat, body.lng,
+                              body.appVersion, body.device)
+    who = "Giriş yapmış kullanıcı" if owner.startswith("u:") else "Misafir"
+    lines = [f":speech_balloon: EVrota destek #{tid}: {SUPPORT_CATEGORIES[cat]}", msg[:1500]]
+    if body.station:
+        lines.append(f"İstasyon: {body.station.strip()}")
+    if body.lat is not None and body.lng is not None:
+        lines.append(f"Konum: https://maps.google.com/?q={body.lat:.6f},{body.lng:.6f}")
+    if body.contact:
+        lines.append(f"İletişim: {body.contact.strip()}")
+    lines.append(f"{who}, sürüm {body.appVersion or '?'}, {body.device or '?'}")
+    await slack.send("\n".join(lines))
+    return {"ok": True, "id": tid}
+
+
+@app.get("/support/tickets")
+async def support_tickets(owner: str = Depends(auth.require_owner)):
+    await _need_db()
+    return {"items": await db.my_tickets(owner)}
 
 
 @app.get("/stations/{station_id}/ratings")

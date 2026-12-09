@@ -111,6 +111,27 @@ CREATE TABLE IF NOT EXISTS premium_subs (
     checked_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS premium_subs_owner ON premium_subs (owner, expires_at DESC);
+-- Destek kayıtları (uygulama içi destek formu: istek, şikayet, öneri, arıza, eksik istasyon).
+-- ai: Serkan'ın AI asistanının değerlendirmesi (özet, öncelik, önerilen cevap); reply: kullanıcıya verilen cevap.
+CREATE TABLE IF NOT EXISTS support_tickets (
+    id          BIGSERIAL PRIMARY KEY,
+    owner       TEXT NOT NULL,
+    category    TEXT NOT NULL,
+    message     TEXT NOT NULL,
+    contact     TEXT,
+    station     TEXT,
+    lat         DOUBLE PRECISION,
+    lng         DOUBLE PRECISION,
+    app_version TEXT,
+    device      TEXT,
+    status      TEXT NOT NULL DEFAULT 'new',
+    ai          JSONB,
+    reply       TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS support_tickets_owner ON support_tickets (owner, created_at DESC);
+CREATE INDEX IF NOT EXISTS support_tickets_status ON support_tickets (status, created_at);
 """
 
 
@@ -282,6 +303,7 @@ async def delete_user(uid: str) -> None:
             await c.execute("DELETE FROM premium_subs WHERE owner=$1", owner)
             await c.execute("DELETE FROM station_ratings WHERE owner=$1", owner)
             await c.execute("DELETE FROM rating_reports WHERE author=$1 OR reporter=$1", owner)
+            await c.execute("DELETE FROM support_tickets WHERE owner=$1", owner)
             await c.execute("DELETE FROM users WHERE id=$1", uid)   # refresh_tokens CASCADE
 
 
@@ -398,6 +420,24 @@ async def report_comment(station_id: str, at_ms: int, comment: str, reporter: st
         n = await c.fetchval("SELECT count(*) FROM rating_reports WHERE station_id=$1 AND author=$2",
                              station_id, row["owner"])
     return {"author": row["owner"], "reports": int(n)}
+
+
+# ── Destek kayıtları ──────────────────────────────────────────
+async def add_ticket(owner: str, category: str, message: str, contact: Optional[str], station: Optional[str],
+                     lat: Optional[float], lng: Optional[float], app_version: Optional[str], device: Optional[str]) -> int:
+    async with _pool.acquire() as c:
+        return int(await c.fetchval("""INSERT INTO support_tickets
+                (owner, category, message, contact, station, lat, lng, app_version, device)
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id""",
+                owner, category, message, contact, station, lat, lng, app_version, device))
+
+
+async def my_tickets(owner: str, limit: int = 20) -> list:
+    async with _pool.acquire() as c:
+        rows = await c.fetch("""SELECT id, category, message, status, reply,
+                                       extract(epoch FROM created_at)::bigint * 1000 AS at
+                                FROM support_tickets WHERE owner=$1 ORDER BY created_at DESC LIMIT $2""", owner, limit)
+    return [dict(r) for r in rows]
 
 
 # ── İstasyon kataloğu ─────────────────────────────────────────
