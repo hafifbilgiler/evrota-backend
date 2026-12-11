@@ -193,9 +193,9 @@ async def _bg() -> None:
 
 
 async def stations_in_circle(lat: float, lng: float, radius: int, operator: Optional[str] = None,
-                            crawl: bool = True) -> dict:
+                            allow_crawl: bool = True) -> dict:
     """Çember içindeki katalog istasyonları; eksik hücreler bütçe kadar hemen, kalanı arka planda taranır.
-    crawl=False: Google'a hiç sorulmaz, sadece katalog (AI asistan için anında cevap); eksik hücreler arka plana atılır."""
+    allow_crawl=False: Google'a hiç sorulmaz, sadece katalog (AI asistan için anında cevap); eksik hücreler arka plana atılır."""
     keys = cells_for_circle(lat, lng, radius)
     budget = [config.GRID_REQ_BUDGET]
     complete = True
@@ -223,7 +223,7 @@ async def stations_in_circle(lat: float, lng: float, radius: int, operator: Opti
 
     # Uygulama beklemesin: süre dolarsa elde olanla dön, kalan hücreler arka planda taranır
     try:
-        if not crawl:
+        if not allow_crawl:
             raise asyncio.TimeoutError()
         await asyncio.wait_for(work(), timeout=config.GRID_REQ_TIMEOUT)
     except asyncio.TimeoutError:

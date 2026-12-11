@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: api
-          image: docker.io/hafifbilgiler/evrota-backend:0.24.3
+          image: docker.io/hafifbilgiler/evrota-backend:0.24.4
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000

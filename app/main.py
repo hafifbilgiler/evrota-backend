@@ -53,7 +53,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.24.3"
+VERSION = "0.24.4"
 
 
 @asynccontextmanager
@@ -350,7 +350,7 @@ async def _agent_stations(lat: float, lng: float, radius: int, operator: Optiona
     radius = max(1000, min(radius, 30000))
     if config.STATIONS_GRID and db.ready():
         try:
-            res = await grid.stations_in_circle(lat, lng, radius, operator, crawl=False)
+            res = await grid.stations_in_circle(lat, lng, radius, operator, allow_crawl=False)
             if res["stations"]:
                 await _attach_reports(res["stations"])
                 return {"stations": res["stations"], "capped": False, "complete": res["complete"], "grid": True}
