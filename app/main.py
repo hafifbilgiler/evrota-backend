@@ -53,7 +53,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.24.1"
+VERSION = "0.24.2"
 
 
 @asynccontextmanager
@@ -343,6 +343,20 @@ async def _stations_payload(lat: float, lng: float, radius: int, operator: Optio
         await _attach_reports(payload["stations"])
         return payload
     raise HTTPException(503, "İstasyon bilgisi şu an alınamıyor")
+
+
+async def _agent_stations(lat: float, lng: float, radius: int, operator: Optional[str]) -> dict:
+    """AI asistanı için: önce sadece katalog (Google'ı beklemeden, anında). Bölge katalogda hiç yoksa normal yol."""
+    radius = max(1000, min(radius, 30000))
+    if config.STATIONS_GRID and db.ready():
+        try:
+            res = await grid.stations_in_circle(lat, lng, radius, operator, crawl=False)
+            if res["stations"]:
+                await _attach_reports(res["stations"])
+                return {"stations": res["stations"], "capped": False, "complete": res["complete"], "grid": True}
+        except Exception as e:
+            log.warning("Asistan katalog okuması başarısız: %s", e)
+    return await _stations_payload(lat, lng, radius, operator)
 
 
 async def _grid_payload(lat: float, lng: float, radius: int, operator: Optional[str]) -> dict:
@@ -807,7 +821,7 @@ class ChatIn(BaseModel):
 async def agent_chat(body: ChatIn, request: Request, device: str = Depends(auth.require_device)):
     ctx = {"lat": body.lat if body.lng is not None else None, "lng": body.lng, "vehicleId": body.vehicleId}
     lim = config.AGENT_DAILY_LIMIT_PREMIUM if await premium.is_premium(auth.owner_of(request)) else None
-    return await agent.chat(device, [m.model_dump() for m in body.messages], ctx, _stations_payload, lim)
+    return await agent.chat(device, [m.model_dump() for m in body.messages], ctx, _agent_stations, lim)
 
 
 @app.get("/vehicles/{vehicle_id}/insight")

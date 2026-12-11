@@ -308,6 +308,11 @@ async def _gemini(client, system: str, history: list, ctx: dict, stations_fn, us
                 if attempt == 1:
                     raise _ProviderDown(f"Gemini bağlantı: {type(e).__name__}: {e}")
                 await asyncio.sleep(1.5)
+        if r.status_code == 400 and "thinking" in r.text.lower():
+            # Model bu düşünme seviyesini desteklemiyorsa (ör. "minimal"): ayarsız bir kez daha dene
+            log.warning("Gemini düşünme ayarı kabul edilmedi, ayarsız deneniyor: %s", r.text[:160])
+            body["generationConfig"].pop("thinkingConfig", None)
+            r = await client.post(url, headers={"x-goog-api-key": config.GEMINI_API_KEY}, json=body)
         if r.status_code != 200:
             raise _ProviderDown(f"Gemini HTTP {r.status_code}: {r.text[:300]}")
         cand = (r.json().get("candidates") or [{}])[0]
@@ -416,8 +421,10 @@ async def chat(device: str, messages: list, ctx: dict,
     async with httpx.AsyncClient(timeout=httpx.Timeout(40.0, connect=5.0)) as client:
         for name, fn in providers:
             used_tools: list = []
+            t0 = time.monotonic()
             try:
                 text = await fn(client, system, history, ctx, stations_fn, used_tools)
+                log.info("Asistan %s: %.1f sn, araçlar: %s", name, time.monotonic() - t0, ",".join(used_tools) or "-")
             except _ProviderDown as e:
                 log.warning("Asistan sağlayıcısı %s kullanılamadı: %s", name, e)
                 continue
