@@ -15,6 +15,12 @@ _FIELDS = ",".join([
     "places.id", "places.displayName", "places.formattedAddress", "places.location",
     "places.evChargeOptions", "places.googleMapsUri", "places.rating", "places.userRatingCount",
 ])
+# Katalog (ucuz, "Pro" kademe): sadece ad, adres, konum. Soket ve doluluk (evChargeOptions) en pahalı kademeyi
+# (Enterprise + Atmosphere) tetikler; onu sadece canlı doluluk gereken yakın istasyonlar için isteriz.
+# Google ücretsiz kotası ayda: Pro 5.000, Enterprise + Atmosphere 1.000 çağrı.
+_CATALOG_FIELDS = ",".join([
+    "places.id", "places.displayName", "places.formattedAddress", "places.location", "places.googleMapsUri",
+])
 _CONNECTOR = {
     "EV_CONNECTOR_TYPE_CCS_COMBO_2": "CCS2", "EV_CONNECTOR_TYPE_CCS_COMBO_1": "CCS1",
     "EV_CONNECTOR_TYPE_TYPE_2": "Type 2", "EV_CONNECTOR_TYPE_J1772": "Type 1",
@@ -119,7 +125,7 @@ def _rect(lat: float, lng: float, radius: int) -> dict:
                           "high": {"latitude": lat + dlat, "longitude": lng + dlng}}}
 
 
-async def _text_pages(client, query: str, lat: float, lng: float, radius: int, pages: int):
+async def _text_pages(client, query: str, lat: float, lng: float, radius: int, pages: int, fields: str = _FIELDS):
     """searchText ile sayfa sayfa (sayfa başı 20, en fazla 3 sayfa = 60) istasyon. (yerler, kalan_var, çağrı)"""
     url = "https://places.googleapis.com/v1/places:searchText"
     body = {"textQuery": query, "includedType": "electric_vehicle_charging_station",
@@ -129,7 +135,7 @@ async def _text_pages(client, query: str, lat: float, lng: float, radius: int, p
     for _ in range(pages):
         if token:
             body["pageToken"] = token
-        data = await _post(client, url, body, _FIELDS + ",nextPageToken")
+        data = await _post(client, url, body, fields + ",nextPageToken")
         calls += 1
         if data is None:
             break
@@ -141,7 +147,7 @@ async def _text_pages(client, query: str, lat: float, lng: float, radius: int, p
 
 
 async def search_stations(lat: float, lng: float, radius: int, operator: Optional[str] = None,
-                          fast: bool = False) -> Optional[dict]:
+                          fast: bool = False, catalog: bool = False) -> Optional[dict]:
     """
     Yakındaki şarj istasyonları. Hata olursa None döner.
     Dönüş: {"stations": [...], "capped": bool (daha fazlası olabilir), "calls": Google çağrı sayısı}
@@ -157,21 +163,22 @@ async def search_stations(lat: float, lng: float, radius: int, operator: Optiona
         return None
     circle = {"circle": {"center": {"latitude": lat, "longitude": lng}, "radius": float(radius)}}
     calls, capped, raw = 0, False, []
+    fields = _CATALOG_FIELDS if catalog else _FIELDS     # catalog=True: ucuz kademe, soket/doluluk yok
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=4.0)) as client:
             if operator:
-                raw, capped, calls = await _text_pages(client, f"{operator} şarj istasyonu", lat, lng, radius, 3)
+                raw, capped, calls = await _text_pages(client, f"{operator} şarj istasyonu", lat, lng, radius, 3, fields)
             else:
                 body = {"includedTypes": ["electric_vehicle_charging_station"], "maxResultCount": 20,
                         "rankPreference": "DISTANCE", "languageCode": "tr", "locationRestriction": circle}
-                data = await _post(client, "https://places.googleapis.com/v1/places:searchNearby", body, _FIELDS)
+                data = await _post(client, "https://places.googleapis.com/v1/places:searchNearby", body, fields)
                 calls += 1
                 if data is None:
                     return None
                 raw = data.get("places", [])
                 if len(raw) >= 20:
                     if radius > 3000 and not fast:
-                        more, capped, c = await _text_pages(client, "elektrikli araç şarj istasyonu", lat, lng, radius, 3)
+                        more, capped, c = await _text_pages(client, "elektrikli araç şarj istasyonu", lat, lng, radius, 3, fields)
                         calls += c
                         raw += more
                     else:
@@ -184,6 +191,7 @@ async def search_stations(lat: float, lng: float, radius: int, operator: Optiona
             if operator and st["operator"] != operator:
                 continue
             seen.add(st["id"])
+            st["_live"] = not catalog
             out.append(st)
         out.sort(key=lambda x: x["distance"])
         if not operator and len(out) >= 60:
@@ -195,15 +203,18 @@ async def search_stations(lat: float, lng: float, radius: int, operator: Optiona
         return None
 
 
-async def nearby_once(client: httpx.AsyncClient, lat: float, lng: float, radius: int) -> Optional[list]:
-    """Tek yakın arama (en yakın 20, mesafe sıralı). Izgara taraması kullanır. Hata olursa None."""
+async def nearby_once(client: httpx.AsyncClient, lat: float, lng: float, radius: int,
+                      live: bool = True) -> Optional[list]:
+    """Tek yakın arama (en yakın 20, mesafe sıralı). Izgara taraması kullanır. Hata olursa None.
+    live=False: ucuz katalog kademesi (ad, adres, konum); live=True: soket ve canlı doluluk da gelir (pahalı)."""
     if not config.GOOGLE_PLACES_API_KEY:
         return None
     body = {"includedTypes": ["electric_vehicle_charging_station"], "maxResultCount": 20,
             "rankPreference": "DISTANCE", "languageCode": "tr",
             "locationRestriction": {"circle": {"center": {"latitude": lat, "longitude": lng}, "radius": float(radius)}}}
     try:
-        data = await _post(client, "https://places.googleapis.com/v1/places:searchNearby", body, _FIELDS)
+        data = await _post(client, "https://places.googleapis.com/v1/places:searchNearby", body,
+                           _FIELDS if live else _CATALOG_FIELDS)
     except Exception as e:
         log.warning("Places hatası: %s", e)
         return None
@@ -213,6 +224,7 @@ async def nearby_once(client: httpx.AsyncClient, lat: float, lng: float, radius:
     for p in data.get("places", []):
         st = normalize(p, lat, lng)
         if st and st["id"]:
+            st["_live"] = live
             out.append(st)
     return out
 

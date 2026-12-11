@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: api
-          image: docker.io/hafifbilgiler/evrota-backend:0.22.2
+          image: docker.io/hafifbilgiler/evrota-backend:0.23.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
@@ -60,8 +60,10 @@ spec:
               value: "10"
             - name: CAMPAIGN_ALLOW_TEST      # Yayında false: kampanyaya sadece gerçek Premium üyeler girer
               value: "false"
-            - name: DAILY_PLACES_CAP         # Google Places günlük üst sınır (her çağrı ~2 TL, ayda ilk 1000 ücretsiz)
-              value: "250"
+            - name: DAILY_PLACES_CAP         # günlük ucuz katalog çağrısı (Pro kademe, ayda 5.000 ücretsiz)
+              value: "160"
+            - name: DAILY_LIVE_CAP           # günlük soket/doluluk çağrısı (pahalı kademe, ayda 1.000 ücretsiz)
+              value: "40"
             - name: GRID_AVAIL_TTL           # yakın istasyonlarda doluluk yenileme aralığı (sn)
               value: "900"
             - name: DEEPINFRA_MODEL

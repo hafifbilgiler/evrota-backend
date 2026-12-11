@@ -6,7 +6,8 @@ REDIS_URL = os.getenv("REDIS_URL", "redis://evrota-redis:6379/0")
 
 STATIONS_CACHE_TTL = int(os.getenv("STATIONS_CACHE_TTL", "180"))       # doluluk verisi: 3 dk
 STATIONS_STALE_TTL = int(os.getenv("STATIONS_STALE_TTL", "86400"))     # Google'a ulaşılamazsa son sonuç
-DAILY_PLACES_CAP = int(os.getenv("DAILY_PLACES_CAP", "1500"))          # günlük Google çağrısı üst sınırı
+DAILY_PLACES_CAP = int(os.getenv("DAILY_PLACES_CAP", "160"))           # günlük ucuz katalog çağrısı üst sınırı (ayda 5.000 ücretsiz)
+DAILY_LIVE_CAP = int(os.getenv("DAILY_LIVE_CAP", "40"))                 # günlük soket/doluluk çağrısı üst sınırı (ayda 1.000 ücretsiz)
 
 REPORT_TTL = int(os.getenv("REPORT_TTL", "21600"))                     # istasyon bildirimleri 6 saat geçerli
 REPORTS_PER_DEVICE_HOUR = int(os.getenv("REPORTS_PER_DEVICE_HOUR", "20"))
@@ -38,7 +39,9 @@ GRID_REQ_BUDGET = int(os.getenv("GRID_REQ_BUDGET", "12"))      # bir istekte bek
 GRID_REQ_TIMEOUT = float(os.getenv("GRID_REQ_TIMEOUT", "6"))  # bir istekte taramaya ayrılan en fazla süre (sn); kalanı arka planda
 GRID_SPLIT_NEAR_M = int(os.getenv("GRID_SPLIT_NEAR_M", "6000"))  # bu mesafeden uzak hücreler bölünmez (maliyet)
 GRID_BG_PER_MIN = int(os.getenv("GRID_BG_PER_MIN", "30"))      # arka plan taraması, dakikada en fazla çağrı
-GRID_AVAIL_TTL = int(os.getenv("GRID_AVAIL_TTL", "300"))       # yakın hücrelerde doluluk yenileme aralığı (sn)
+GRID_AVAIL_TTL = int(os.getenv("GRID_AVAIL_TTL", "900"))       # yakın hücrelerde doluluk yenileme aralığı (sn)
+GRID_CONN_NEAR_M = int(os.getenv("GRID_CONN_NEAR_M", "5000"))  # bu yarıçapta soket/kW bilgisi yoksa bir kez alınır
+GRID_LOC_DAYS = int(os.getenv("GRID_LOC_DAYS", "30"))           # katalog (konum) ve soket bilgisi geçerlilik süresi (gün)
 GRID_AVAIL_NEAR_M = int(os.getenv("GRID_AVAIL_NEAR_M", "1500"))  # doluluğu canlı tutulan yarıçap (m)
 # Slack: yorum bildirimleri ve (sonraki sürümde) canlı destek yönlendirmeleri. Boşsa Slack'e gönderilmez.
 SLACK_SUPPORT_WEBHOOK = os.getenv("SLACK_SUPPORT_WEBHOOK", "")

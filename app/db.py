@@ -445,14 +445,22 @@ async def upsert_stations(items: list) -> None:
     """Google sonuçlarını kataloğa yazar (aynı istasyon gelirse günceller)."""
     if not items or _pool is None:
         return
+    uniq = {x["id"]: x for x in items if x.get("id")}.values()
+    live = [s for s in uniq if s.get("_live", True)]
+    cat = [s for s in uniq if not s.get("_live", True)]
     rows = [(s["id"], s["name"][:200], s["operator"], (s.get("address") or "")[:300], s["lat"], s["lng"],
              json.dumps(s.get("connectors") or [], ensure_ascii=False), int(s.get("totalCount") or 0),
              s.get("availableCount"), int(s.get("maxKw") or 0), s.get("updated"), s.get("rating"),
-             int(s.get("ratingCount") or 0), s.get("mapsUri")) for s in {x["id"]: x for x in items if x.get("id")}.values()]
+             int(s.get("ratingCount") or 0), s.get("mapsUri")) for s in live]
     rows.sort(key=lambda r: r[0])        # aynı sırada kilit: eşzamanlı taramalarda kilitlenme olmasın
+    crow = sorted([(s["id"], s["name"][:200], s["operator"], (s.get("address") or "")[:300], s["lat"], s["lng"],
+                    s.get("mapsUri")) for s in cat], key=lambda r: r[0])
     for attempt in range(3):
         try:
-            await _upsert_rows(rows)
+            if rows:
+                await _upsert_rows(rows)
+            if crow:
+                await _upsert_catalog_rows(crow)
             return
         except Exception as e:
             if attempt == 2:
@@ -469,6 +477,17 @@ async def _upsert_rows(rows: list) -> None:
                                    connectors=EXCLUDED.connectors, total=EXCLUDED.total, available=EXCLUDED.available,
                                    max_kw=EXCLUDED.max_kw, updated=EXCLUDED.updated, rating=EXCLUDED.rating,
                                    rating_n=EXCLUDED.rating_n, maps_uri=EXCLUDED.maps_uri, last_seen=now()""", rows)
+
+
+async def _upsert_catalog_rows(rows: list) -> None:
+    """Ucuz katalog sonucu: sadece ad, adres, konum güncellenir; daha önce alınmış soket ve doluluk korunur."""
+    async with _pool.acquire() as c:
+        await c.executemany("""INSERT INTO stations (id, name, operator, address, lat, lng, connectors, total, available,
+                                   max_kw, updated, rating, rating_n, maps_uri)
+                               VALUES ($1,$2,$3,$4,$5,$6,'[]'::jsonb,0,NULL,0,NULL,NULL,0,$7)
+                               ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, operator=EXCLUDED.operator,
+                                   address=EXCLUDED.address, lat=EXCLUDED.lat, lng=EXCLUDED.lng,
+                                   maps_uri=COALESCE(EXCLUDED.maps_uri, stations.maps_uri), last_seen=now()""", rows)
 
 
 async def stations_in_box(lat1: float, lat2: float, lng1: float, lng2: float) -> list:
