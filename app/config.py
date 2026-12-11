@@ -32,6 +32,9 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")            # asistan + araç değerlendirmesi
 NEWS_GEMINI_MODEL = os.getenv("NEWS_GEMINI_MODEL", GEMINI_MODEL)          # haber özetleme (ucuz model varsa env ile)
 GEMINI_THINKING_LEVEL = os.getenv("GEMINI_THINKING_LEVEL", "low")
+# Asistan için ayrı (hızlı) model; hata verirse GEMINI_MODEL ile tekrar denenir
+AGENT_GEMINI_MODEL = os.getenv("AGENT_GEMINI_MODEL", "") or GEMINI_MODEL
+AGENT_THINKING_LEVEL = os.getenv("AGENT_THINKING_LEVEL", "") or GEMINI_THINKING_LEVEL
 # Ücretsiz Premium verilen Google hesapları (Play inceleme hesabı, ekip). Virgülle; k8s secret: PREMIUM_COMP_EMAILS
 # Izgara tarama (çember içindeki tüm istasyonlar, katalog PostgreSQL'de). Kapatmak için STATIONS_GRID=false
 STATIONS_GRID = os.getenv("STATIONS_GRID", "true").lower() == "true"

@@ -295,10 +295,21 @@ class _ProviderDown(Exception):
 async def _gemini(client, system: str, history: list, ctx: dict, stations_fn, used_tools: list) -> str:
     contents = [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["text"]}]}
                 for m in history]
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{config.GEMINI_MODEL}:generateContent"
+    model = config.AGENT_GEMINI_MODEL
+
+    def _url(m: str) -> str:
+        return f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
+
+    def _gen(m: str) -> dict:
+        g = config.gemini_config(m, 0.4, 1024)
+        if "thinkingConfig" in g and "thinkingLevel" in g["thinkingConfig"]:
+            g["thinkingConfig"]["thinkingLevel"] = config.AGENT_THINKING_LEVEL
+        return g
+
+    url = _url(model)
     for _ in range(5):
         body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents, "tools": TOOLS,
-                "generationConfig": config.gemini_config(config.GEMINI_MODEL, 0.4, 1024)}
+                "generationConfig": _gen(model)}
         r = None
         for attempt in range(2):          # anlık bağlantı kopmasında bir kez daha dene
             try:
@@ -313,6 +324,13 @@ async def _gemini(client, system: str, history: list, ctx: dict, stations_fn, us
             # (ayarsız bırakmak modelin varsayılan, en yavaş düşünme seviyesine düşürüyor)
             log.warning("Gemini düşünme ayarı kabul edilmedi, low ile deneniyor: %s", r.text[:160])
             body["generationConfig"]["thinkingConfig"] = {"thinkingLevel": "low"}
+            r = await client.post(url, headers={"x-goog-api-key": config.GEMINI_API_KEY}, json=body)
+        if r.status_code in (400, 404) and model != config.GEMINI_MODEL:
+            # Asistanın hızlı modeli bu isteği kabul etmedi: ana modelle tekrar dene (bu sohbet boyunca)
+            log.warning("Asistan modeli %s HTTP %s, %s ile deneniyor: %s", model, r.status_code,
+                        config.GEMINI_MODEL, r.text[:160])
+            model, url = config.GEMINI_MODEL, _url(config.GEMINI_MODEL)
+            body["generationConfig"] = _gen(model)
             r = await client.post(url, headers={"x-goog-api-key": config.GEMINI_API_KEY}, json=body)
         if r.status_code in (429, 500, 503):
             # Google tarafında anlık yoğunluk: 2 sn sonra bir kez daha dene
@@ -334,7 +352,10 @@ async def _gemini(client, system: str, history: list, ctx: dict, stations_fn, us
         for c in calls[:4]:
             name, args = c.get("name", ""), c.get("args") or {}
             used_tools.append(name)
-            responses.append({"functionResponse": {"name": name, "response": await _run_tool(name, args, ctx, stations_fn)}})
+            fr = {"name": name, "response": await _run_tool(name, args, ctx, stations_fn)}
+            if c.get("id"):
+                fr["id"] = c["id"]          # yeni modeller cevabın hangi çağrıya ait olduğunu bekliyor
+            responses.append({"functionResponse": fr})
         contents.append({"role": "user", "parts": responses})
     return ""
 
@@ -433,7 +454,8 @@ async def chat(device: str, messages: list, ctx: dict,
             t0 = time.monotonic()
             try:
                 text = await fn(client, system, history, ctx, stations_fn, used_tools)
-                log.info("Asistan %s: %.1f sn, araçlar: %s", name, time.monotonic() - t0, ",".join(used_tools) or "-")
+                log.info("Asistan %s (%s): %.1f sn, araçlar: %s", name, config.AGENT_GEMINI_MODEL,
+                         time.monotonic() - t0, ",".join(used_tools) or "-")
             except _ProviderDown as e:
                 log.warning("Asistan sağlayıcısı %s kullanılamadı: %s", name, e)
                 continue

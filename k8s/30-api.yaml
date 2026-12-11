@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: api
-          image: docker.io/hafifbilgiler/evrota-backend:0.24.4
+          image: docker.io/hafifbilgiler/evrota-backend:0.24.5
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
@@ -63,6 +63,8 @@ spec:
               value: "gemini"
             - name: GEMINI_MODEL             # asistan + araç değerlendirmesi
               value: "gemini-3.8-flash"
+            - name: AGENT_GEMINI_MODEL       # asistan: en hızlı model (hata verirse GEMINI_MODEL ile tekrar dener)
+              value: "gemini-3.5-flash-lite"
             - name: GEMINI_THINKING_LEVEL    # low | medium | high ("minimal" bu modelde kabul edilmiyor; ayarsız hali en yavaşı)
               value: "low"
             - name: CAMPAIGN_LIMIT           # lansman kampanyası: ilk N premium üyeye kupa (0 = kapalı)
