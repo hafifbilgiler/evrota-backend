@@ -309,10 +309,19 @@ async def _gemini(client, system: str, history: list, ctx: dict, stations_fn, us
                     raise _ProviderDown(f"Gemini bağlantı: {type(e).__name__}: {e}")
                 await asyncio.sleep(1.5)
         if r.status_code == 400 and "thinking" in r.text.lower():
-            # Model bu düşünme seviyesini desteklemiyorsa (ör. "minimal"): ayarsız bir kez daha dene
-            log.warning("Gemini düşünme ayarı kabul edilmedi, ayarsız deneniyor: %s", r.text[:160])
-            body["generationConfig"].pop("thinkingConfig", None)
+            # Model bu düşünme seviyesini desteklemiyorsa "low" ile bir kez daha dene
+            # (ayarsız bırakmak modelin varsayılan, en yavaş düşünme seviyesine düşürüyor)
+            log.warning("Gemini düşünme ayarı kabul edilmedi, low ile deneniyor: %s", r.text[:160])
+            body["generationConfig"]["thinkingConfig"] = {"thinkingLevel": "low"}
             r = await client.post(url, headers={"x-goog-api-key": config.GEMINI_API_KEY}, json=body)
+        if r.status_code in (429, 500, 503):
+            # Google tarafında anlık yoğunluk: 2 sn sonra bir kez daha dene
+            log.warning("Gemini HTTP %s, 2 sn sonra tekrar deneniyor", r.status_code)
+            await asyncio.sleep(2.0)
+            try:
+                r = await client.post(url, headers={"x-goog-api-key": config.GEMINI_API_KEY}, json=body)
+            except httpx.HTTPError as e:
+                raise _ProviderDown(f"Gemini bağlantı: {type(e).__name__}: {e}")
         if r.status_code != 200:
             raise _ProviderDown(f"Gemini HTTP {r.status_code}: {r.text[:300]}")
         cand = (r.json().get("candidates") or [{}])[0]
