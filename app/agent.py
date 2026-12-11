@@ -12,6 +12,7 @@ EVrota'nın gerçek verisini araç (tool) olarak çağırır:
 Güvenlik/maliyet: cihaz başına günlük mesaj sınırı, mesaj ve geçmiş uzunluk sınırı,
 en fazla 4 araç-çağrısı turu, "thinking" kapalı (token tasarrufu).
 """
+import asyncio
 import json
 import logging
 import math
@@ -298,10 +299,15 @@ async def _gemini(client, system: str, history: list, ctx: dict, stations_fn, us
     for _ in range(5):
         body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents, "tools": TOOLS,
                 "generationConfig": config.gemini_config(config.GEMINI_MODEL, 0.4, 1024)}
-        try:
-            r = await client.post(url, headers={"x-goog-api-key": config.GEMINI_API_KEY}, json=body)
-        except httpx.HTTPError as e:
-            raise _ProviderDown(f"Gemini bağlantı: {e}")
+        r = None
+        for attempt in range(2):          # anlık bağlantı kopmasında bir kez daha dene
+            try:
+                r = await client.post(url, headers={"x-goog-api-key": config.GEMINI_API_KEY}, json=body)
+                break
+            except httpx.HTTPError as e:
+                if attempt == 1:
+                    raise _ProviderDown(f"Gemini bağlantı: {type(e).__name__}: {e}")
+                await asyncio.sleep(1.5)
         if r.status_code != 200:
             raise _ProviderDown(f"Gemini HTTP {r.status_code}: {r.text[:300]}")
         cand = (r.json().get("candidates") or [{}])[0]
