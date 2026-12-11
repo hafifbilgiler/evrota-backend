@@ -45,6 +45,10 @@ GRID_LOC_DAYS = int(os.getenv("GRID_LOC_DAYS", "30"))           # katalog (konum
 GRID_AVAIL_NEAR_M = int(os.getenv("GRID_AVAIL_NEAR_M", "1500"))  # doluluğu canlı tutulan yarıçap (m)
 # Slack: yorum bildirimleri ve (sonraki sürümde) canlı destek yönlendirmeleri. Boşsa Slack'e gönderilmez.
 SLACK_SUPPORT_WEBHOOK = os.getenv("SLACK_SUPPORT_WEBHOOK", "")
+# Slack iki yönlü destek (Socket Mode): kayıt bot olarak yazılır, konu içinden cevap kullanıcıya gider
+SLACK_BOT_TOKEN = os.getenv("SLACK_BOT_TOKEN", "")
+SLACK_APP_TOKEN = os.getenv("SLACK_APP_TOKEN", "")
+SLACK_SUPPORT_CHANNEL = os.getenv("SLACK_SUPPORT_CHANNEL", "")
 COMMENT_HIDE_REPORTS = int(os.getenv("COMMENT_HIDE_REPORTS", "3"))      # bu kadar farklı kişi bildirirse yorum gizlenir
 PREMIUM_COMP_EMAILS = {e.strip().lower() for e in os.getenv("PREMIUM_COMP_EMAILS", "").split(",") if e.strip()}
 AGENT_WEB_PER_DEVICE = int(os.getenv("AGENT_WEB_PER_DEVICE", "10"))   # asistanın günlük internet araması (cihaz başına)

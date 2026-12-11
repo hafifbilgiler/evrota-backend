@@ -47,13 +47,13 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from . import agent, auth, cache, campaign, config, db, google_auth, grid, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, watch
+from . import agent, auth, cache, campaign, config, db, google_auth, grid, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, slackbot, watch
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.23.0"
+VERSION = "0.24.0"
 
 
 @asynccontextmanager
@@ -63,8 +63,10 @@ async def lifespan(_: FastAPI):
     await cache.connect()
     await db.connect()
     watcher = asyncio.create_task(watch.loop())   # "boşalınca haber ver" kontrolü
+    slack_task = asyncio.create_task(slackbot.loop())   # Slack'ten destek cevabı (ayarlıysa)
     yield
     watcher.cancel()
+    slack_task.cancel()
     await db.close()
     await cache.close()
 
@@ -702,7 +704,12 @@ async def support_ticket(body: SupportTicketIn, owner: str = Depends(auth.requir
     if body.contact:
         lines.append(f"İletişim: {body.contact.strip()}")
     lines.append(f"{who}, sürüm {body.appVersion or '?'}, {body.device or '?'}")
-    await slack.send("\n".join(lines))
+    text = "\n".join(lines)
+    ts = await slackbot.post_ticket(text + "\n_Cevap yazmak için bu mesaja konu içinden yanıt ver._")
+    if ts:
+        await db.set_ticket_slack(tid, ts)
+    else:
+        await slack.send(text)
     return {"ok": True, "id": tid}
 
 

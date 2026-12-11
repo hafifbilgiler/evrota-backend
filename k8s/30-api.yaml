@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: api
-          image: docker.io/hafifbilgiler/evrota-backend:0.23.0
+          image: docker.io/hafifbilgiler/evrota-backend:0.24.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
@@ -31,6 +31,15 @@ spec:
             - name: SLACK_SUPPORT_WEBHOOK        # yorum bildirimleri ve destek; secret'ta yoksa Slack'e gönderilmez
               valueFrom:
                 secretKeyRef: { name: evrota-secrets, key: SLACK_SUPPORT_WEBHOOK, optional: true }
+            - name: SLACK_BOT_TOKEN              # Slack iki yönlü destek (xoxb-...); yoksa tek yönlü webhook
+              valueFrom:
+                secretKeyRef: { name: evrota-secrets, key: SLACK_BOT_TOKEN, optional: true }
+            - name: SLACK_APP_TOKEN              # Socket Mode (xapp-..., connections:write)
+              valueFrom:
+                secretKeyRef: { name: evrota-secrets, key: SLACK_APP_TOKEN, optional: true }
+            - name: SLACK_SUPPORT_CHANNEL        # destek kanalının kimliği (C...)
+              valueFrom:
+                secretKeyRef: { name: evrota-secrets, key: SLACK_SUPPORT_CHANNEL, optional: true }
             - name: GOOGLE_PLACES_API_KEY
               valueFrom:
                 secretKeyRef: { name: evrota-secrets, key: GOOGLE_PLACES_API_KEY }
@@ -48,8 +57,8 @@ spec:
             - name: DB_PASSWORD              # PostgreSQL (yoksa profil kapalı, API yine çalışır)
               valueFrom:
                 secretKeyRef: { name: evrota-secrets, key: POSTGRES_PASSWORD, optional: true }
-            - name: AGENT_DAILY_LIMIT        # AI asistan: cihaz başına günlük mesaj
-              value: "30"
+            - name: AGENT_DAILY_LIMIT        # AI asistan: ücretsiz kullanıcı, cihaz başına günlük mesaj (Premium: 200)
+              value: "5"
             - name: AGENT_PROVIDER           # "gemini" | "deepinfra" | yedekli: "gemini,deepinfra"
               value: "gemini"
             - name: GEMINI_MODEL             # asistan + araç değerlendirmesi

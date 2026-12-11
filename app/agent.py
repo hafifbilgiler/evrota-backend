@@ -389,7 +389,7 @@ async def chat(device: str, messages: list, ctx: dict,
     used = await cache.incr(f"agent:d:{device}:{day}", 90000)   # (hata olsa da sayılır: kötüye kullanım koruması)
     limit = limit or config.AGENT_DAILY_LIMIT
     if used > limit:
-        extra = "" if limit > config.AGENT_DAILY_LIMIT else " EVrota Premium ile sınırsız sohbet edebilirsin."
+        extra = "" if limit > config.AGENT_DAILY_LIMIT else " EVrota Premium ile günde 200 mesaj hakkın olur."
         return {"reply": f"Bugünkü asistan mesaj hakkın doldu ({limit}). Yarın tekrar görüşelim!{extra}",
                 "available": True, "limited": True, "remaining": 0}
 

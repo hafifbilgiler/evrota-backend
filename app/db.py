@@ -132,6 +132,8 @@ CREATE TABLE IF NOT EXISTS support_tickets (
 );
 CREATE INDEX IF NOT EXISTS support_tickets_owner ON support_tickets (owner, created_at DESC);
 CREATE INDEX IF NOT EXISTS support_tickets_status ON support_tickets (status, created_at);
+ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS slack_ts TEXT;
+CREATE INDEX IF NOT EXISTS support_tickets_slack ON support_tickets (slack_ts);
 """
 
 
@@ -430,6 +432,23 @@ async def add_ticket(owner: str, category: str, message: str, contact: Optional[
                 (owner, category, message, contact, station, lat, lng, app_version, device)
                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id""",
                 owner, category, message, contact, station, lat, lng, app_version, device))
+
+
+async def set_ticket_slack(tid: int, ts: str) -> None:
+    async with _pool.acquire() as c:
+        await c.execute("UPDATE support_tickets SET slack_ts=$2 WHERE id=$1", tid, ts)
+
+
+async def ticket_by_slack_ts(ts: str) -> Optional[dict]:
+    async with _pool.acquire() as c:
+        r = await c.fetchrow("SELECT id, owner, category FROM support_tickets WHERE slack_ts=$1", ts)
+    return dict(r) if r else None
+
+
+async def answer_ticket(tid: int, reply: str) -> None:
+    async with _pool.acquire() as c:
+        await c.execute("""UPDATE support_tickets SET reply=$2, status='answered', updated_at=now() WHERE id=$1""",
+                        tid, reply)
 
 
 async def my_tickets(owner: str, limit: int = 20) -> list:

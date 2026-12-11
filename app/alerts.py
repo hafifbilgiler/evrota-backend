@@ -126,7 +126,7 @@ async def check_prices(prices: dict) -> None:
         for k, label in (("dcTlKwh", "DC"), ("acTlKwh", "AC")):
             a, b = p.get(k), o.get(k)
             if a and b and a != b:
-                changed.append(f"{name} {label} {str(a).replace('.', ',')} → {str(b).replace('.', ',')} TL/kWh")
+                changed.append(f"{name} {label}: {str(a).replace('.', ',')} TL/kWh yerine {str(b).replace('.', ',')} TL/kWh")
     if not changed:
         return
     body = "; ".join(changed[:3]) + (" ve diğerleri" if len(changed) > 3 else "")
