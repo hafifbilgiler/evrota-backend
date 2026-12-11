@@ -58,8 +58,12 @@ spec:
               value: "low"
             - name: CAMPAIGN_LIMIT           # lansman kampanyası: ilk N premium üyeye kupa (0 = kapalı)
               value: "10"
-            - name: CAMPAIGN_ALLOW_TEST      # TEST İÇİN true. Yayından önce "false" yap ve campaign_entries tablosunu temizle!
-              value: "true"
+            - name: CAMPAIGN_ALLOW_TEST      # Yayında false: kampanyaya sadece gerçek Premium üyeler girer
+              value: "false"
+            - name: DAILY_PLACES_CAP         # Google Places günlük üst sınır (her çağrı ~2 TL, ayda ilk 1000 ücretsiz)
+              value: "250"
+            - name: GRID_AVAIL_TTL           # yakın istasyonlarda doluluk yenileme aralığı (sn)
+              value: "900"
             - name: DEEPINFRA_MODEL
               value: "deepseek-ai/DeepSeek-V4-Flash-0731"
             - name: DEEPINFRA_API_KEY
