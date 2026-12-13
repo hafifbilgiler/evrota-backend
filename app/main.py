@@ -56,7 +56,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.28.1"
+VERSION = "0.28.2"
 
 
 @asynccontextmanager
@@ -767,6 +767,12 @@ def _waypoint(w: "ViaIn") -> Optional[dict]:
     return None
 
 
+class CustomBreakIn(BaseModel):
+    time: str = Field(pattern=r"^\d{1,2}:\d{2}$")
+    minutes: int = Field(default=30, ge=5, le=180)
+    label: str = Field(default="", max_length=40)
+
+
 class RouteIn(BaseModel):
     originLat: float = Field(ge=-90, le=90)
     originLng: float = Field(ge=-180, le=180)
@@ -787,6 +793,7 @@ class RouteIn(BaseModel):
     operators: list[str] = Field(default_factory=list, max_length=12)   # tercih edilen şarj firmaları
     breaks: Optional[str] = Field(default=None, pattern="^(namaz|yemek|namaz_yemek|dinlenme)$")   # mola tercihi
     departAt: Optional[int] = None                                       # çıkış zamanı (epoch sn); yoksa şimdi
+    customBreaks: list[CustomBreakIn] = Field(default_factory=list, max_length=3)   # kullanıcının kendi molaları
 
 
 @app.post("/route/plan")
@@ -812,6 +819,7 @@ async def route_plan(body: RouteIn, request: Request, device: str = Depends(auth
                                    via=[w for w in (_waypoint(x) for x in body.via) if w],
                                    operators=[o for o in body.operators if o in places.OPERATOR_NAMES],
                                    breaks_kind=body.breaks,
+                                   custom_breaks=[c.model_dump() for c in body.customBreaks],
                                    depart_at=body.departAt if body.departAt and
                                    time.time() - 3600 < body.departAt < time.time() + 8 * 86400 else None)
     if "error" in res:

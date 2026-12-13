@@ -554,7 +554,7 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
                reserve: int = 10, min_kw: int = 50, route_index: int = 0, limit: Optional[int] = None,
                arrive_soc: Optional[int] = None, avoid: Optional[dict] = None, via: Optional[list] = None,
                operators: Optional[list] = None, breaks_kind: Optional[str] = None,
-               depart_at: Optional[int] = None) -> dict:
+               depart_at: Optional[int] = None, custom_breaks: Optional[list] = None) -> dict:
     """arrive_soc: varışta en az kalması istenen batarya (%). avoid: otoyol / ücretli yol / feribot kullanma.
     via: ara duraklar (Google Routes waypoint biçiminde, en fazla 3). operators: tercih edilen şarj firmaları."""
     cat = {x["id"]: x for x in news._catalog()}
@@ -634,6 +634,23 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
 
     windows = _break_windows(breaks_kind, depart, dur, pts_all, _cum(pts_all)) \
         if breaks_kind in BREAK_KINDS and total > 40 else []
+    # Kullanıcının kendi molaları ("14:00'te 30 dk, annemi ziyaret"): saat çıkıştan önceyse ertesi gün
+    if total > 40:
+        dep_min = depart.hour * 60 + depart.minute
+        for cb in (custom_breaks or [])[:3]:
+            try:
+                hh, mm = (int(x) for x in str(cb.get("time", "")).split(":")[:2])
+            except Exception:
+                continue
+            t = hh * 60 + mm - dep_min
+            if t < 0:
+                t += 1440
+            if t > dur * 1.35 + 45:
+                continue
+            windows.append({"t0": max(5, t - 25), "t1": t + 25, "dwell": max(5, min(180, int(cb.get("minutes") or 30))),
+                            "kind": "ozel", "label": (str(cb.get("label") or "").strip()[:40] or "Mola"),
+                            "clock": f"{hh:02d}:{mm:02d}"})
+        windows = sorted(windows, key=lambda w: w["t0"])[:6]
 
     final = max(reserve, arrive_soc or reserve)        # varışta istenen en az batarya
     cap = 90.0 if final > 20 else 80.0
