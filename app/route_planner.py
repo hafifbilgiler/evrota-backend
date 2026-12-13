@@ -12,6 +12,7 @@ Rota planlayıcı: POST /route/plan
 5) Maliyet: her durak kendi firmasının tarifesiyle (yoksa ortalama).
 Google çağrıları (rota + istasyonlar) aynı başlangıç/varış için 24 saat önbellekte.
 """
+import bisect
 import hashlib
 import json
 import logging
@@ -22,7 +23,7 @@ from typing import Optional
 
 import httpx
 
-from . import cache, config, epdk, news, occupancy, places, reliability
+from . import cache, config, epdk, news, occupancy, places, prayer, reliability
 
 log = logging.getLogger("evrota.route")
 TR = timezone(timedelta(hours=3))
@@ -332,19 +333,47 @@ def _compatible(s: dict) -> bool:
 
 
 def _optimal(v: dict, stations: list, total: float, start_soc: float, reserve: float, final: float,
-             cap: float, energy) -> Optional[list]:
+             cap: float, energy, breaks: Optional[list] = None, drive_min=None) -> Optional[list]:
     """
     En kısa toplam süreli durak dizisi (etiketli en iyi yol araması). energy(a_km, b_km) -> gereken % batarya.
     Dönüş: [(istasyon, varış %, çıkış %)] ya da yol yoksa None. Durak yoksa [].
     Her durakta iki seçenek denenir: bir sonraki noktaya yetecek kadar ya da üst sınıra kadar şarj
     (bu tür problemlerde en iyi çözüm hep bu iki seçenekten oluşur).
+    breaks: mola pencereleri [{t0, t1, dwell}] (yola çıkıştan dakika). Durak bir pencereye denk gelirse mola orada
+    verilir (bekleme = max(şarj, mola)); denk gelmeyen her mola sonunda "ayrıca durulacak" süre olarak eklenir.
+    Böylece en iyi plan, şarj duraklarını namaz / yemek / dinlenme saatlerine denk getirmeyi kendiliğinden seçer.
+    Dönüş: [(istasyon, varış %, çıkış %, mola bitleri)]
     """
+    breaks = breaks or []
+    drive_min = drive_min or (lambda km: 0.0)
+
+    def wins_at(t: float, mask: int) -> int:
+        bits = 0
+        for b, w in enumerate(breaks):
+            if not mask & (1 << b) and w["t0"] <= t <= w["t1"]:
+                bits |= 1 << b
+        return bits
+
+    def dwell_of(bits: int) -> float:
+        return max([w["dwell"] for b, w in enumerate(breaks) if bits & (1 << b)] or [0])
+
+    def gain_in(kw: int, arr: float, minutes: float) -> float:
+        """Mola süresinde şarjla eklenebilecek yüzde (molada zaten bekleniyor)."""
+        lo, hi = 0.0, max(0.0, cap - arr)
+        for _ in range(12):
+            mid = (lo + hi) / 2
+            if _charge_minutes(v, kw, arr, arr + mid) <= minutes:
+                lo = mid
+            else:
+                hi = mid
+        return lo
     cand = [s for s in stations if 15 <= s["routeKm"] <= total - 5 and _compatible(s)
             and (s.get("reliability") or {}).get("pct", 100) >= 50]      # sık arızalı istasyon önerilmez
     nodes = [{"routeKm": 0.0}] + cand + [{"routeKm": total}]
     n_end = len(nodes) - 1
-    labels = [[] for _ in nodes]          # her düğüm: [(varış %, maliyet dk, önceki düğüm, önceki etiket, önceki çıkış %)]
-    labels[0] = [(float(start_soc), 0.0, None, None, None)]
+    labels = [[] for _ in nodes]
+    # her düğüm: [(varış %, maliyet dk, önceki düğüm, önceki etiket, önceki çıkış %, mola maskesi, bu durakta verilen molalar)]
+    labels[0] = [(float(start_soc), 0.0, None, None, None, 0, 0)]
 
     def stop_cost(j: int, arr: float, dep: float) -> float:
         s = nodes[j]
@@ -357,16 +386,26 @@ def _optimal(v: dict, stations: list, total: float, start_soc: float, reserve: f
     for j in range(n_end):
         if not labels[j]:
             continue
-        # Pareto budama: daha yüksek varış ve daha düşük maliyet olanı tut, en fazla 25 etiket
-        labels[j].sort(key=lambda L: (-L[0], L[1]))
-        kept, best_cost = [], float("inf")
+        # Pareto budama (aynı mola maskesi içinde): daha yüksek varış ve daha düşük maliyet olanı tut
+        groups = {}
         for L in labels[j]:
-            if L[1] < best_cost - 1e-6:
-                kept.append(L); best_cost = L[1]
-        labels[j] = kept[:25]
+            groups.setdefault(L[5], []).append(L)
+        pruned = []
+        per = 25 if len(groups) == 1 else 18
+        for grp in groups.values():
+            grp.sort(key=lambda L: (-L[0], L[1]))
+            kept, best_cost = [], float("inf")
+            for L in grp:
+                if L[1] < best_cost - 1e-6:
+                    kept.append(L); best_cost = L[1]
+            pruned += kept[:per]
+        labels[j] = pruned
         kj = nodes[j]["routeKm"]
-        for li, (arr, cost, _, _, _) in enumerate(labels[j]):
+        for li, (arr, cost, _, _, _, mask, _) in enumerate(labels[j]):
             top = arr if j == 0 else max(arr, cap)
+            bits = wins_at(drive_min(kj) + cost, mask) if (j and breaks) else 0
+            dwell = dwell_of(bits)
+            brk_gain = gain_in(nodes[j]["maxKw"], arr, dwell) if bits else 0.0
             for k in range(j + 1, n_end + 1):
                 kk = nodes[k]["routeKm"]
                 if (kk - kj) > 0 and energy(kj, kk) > top - reserve + 15:
@@ -375,35 +414,147 @@ def _optimal(v: dict, stations: list, total: float, start_soc: float, reserve: f
                 need = (final + 3 + e) if k == n_end else (reserve + e)
                 if j == 0:
                     if arr - e >= (final - 0.5 if k == n_end else reserve):
-                        labels[k].append((arr - e, cost, j, li, arr))
+                        labels[k].append((arr - e, cost, j, li, arr, mask, 0))
                     continue
                 opts = {round(max(arr, need), 2)}
                 if k != n_end and cap > arr:
                     opts.add(round(cap, 2))
+                if bits and brk_gain > 0.5:
+                    opts.add(round(min(cap, arr + brk_gain), 2))     # molada beklerken dolabilen kadar
                 for dep in opts:
                     if dep > max(cap, arr) + 1e-6 or dep - e < (final - 0.5 if k == n_end else reserve):
                         continue
                     if dep <= arr + 0.5:          # şarj etmeden durmak anlamsız
                         continue
-                    labels[k].append((dep - e, cost + stop_cost(j, arr, dep), j, li, dep))
+                    base = stop_cost(j, arr, dep)
+                    labels[k].append((dep - e, cost + base, j, li, dep, mask, 0))
+                    if bits:
+                        extra = max(0.0, dwell - _charge_minutes(v, nodes[j]["maxKw"], arr, dep))
+                        labels[k].append((dep - e, cost + base + extra, j, li, dep, mask | bits, bits))
     if not labels[n_end]:
         return None
-    end = min(labels[n_end], key=lambda L: L[1])
+
+    def final_cost(L) -> float:
+        # Şarj durağına denk gelmeyen molalar: ayrıca durulacak (mola + park)
+        t_end = drive_min(total) + L[1]
+        miss = sum(w["dwell"] + STOP_OVERHEAD_MIN for b, w in enumerate(breaks)
+                   if not L[5] & (1 << b) and w["t0"] <= t_end - 10)
+        return L[1] + miss
+
+    end = min(labels[n_end], key=final_cost)
     path, node, L = [], n_end, end
     while L[2] is not None:
-        pj, pli, dep = L[2], L[3], L[4]
+        pj, pli, dep, taken = L[2], L[3], L[4], L[6]
         prev = labels[pj][pli]
         if pj != 0:
-            path.append((nodes[pj], prev[0], dep))
+            path.append((nodes[pj], prev[0], dep, taken))
         node, L = pj, prev
     path.reverse()
     return path
 
 
+# ── Mola planı: namaz vakti, yemek saati, dinlenme ─────────────────────────
+BREAK_KINDS = ("namaz", "yemek", "namaz_yemek", "dinlenme")
+_POI_TYPE = {"namaz": "mosque", "yemek": "restaurant"}
+
+
+def _hhmm(minutes: float) -> str:
+    m = int(round(minutes)) % 1440
+    return f"{m // 60:02d}:{m % 60:02d}"
+
+
+def _clock(depart: datetime, minutes: float) -> str:
+    return (depart + timedelta(minutes=minutes)).strftime("%H:%M")
+
+
+def _break_windows(kind: str, depart: datetime, dur: float, pts: list, cum: list) -> list:
+    """Yolculuk boyunca mola pencereleri (yola çıkıştan dakika). Namaz vakti, geçilen yerin vaktine göre hesaplanır."""
+    total = cum[-1]
+    horizon = dur * 1.35 + 45            # şarj ve molalarla yolculuk uzar
+
+    def pos_at(t: float):
+        km = max(0.0, min(total, total * t / max(1.0, dur)))
+        i = min(len(pts) - 1, bisect.bisect_left(cum, km))
+        return pts[i]
+
+    dep_min = depart.hour * 60 + depart.minute
+    days = [0, 1] if dep_min + horizon > 1440 else [0]
+
+    def rel(dd: int, clock_min: float) -> float:
+        return dd * 1440 + clock_min - dep_min
+
+    out = []
+    if kind in ("namaz", "namaz_yemek"):
+        for dd in days:
+            d = (depart + timedelta(days=dd)).date()
+            first = prayer.times(pts[0][0], pts[0][1], d)
+            for key in ("imsak", "ogle", "ikindi", "aksam", "yatsi"):
+                t = rel(dd, first[key])
+                if not 10 <= t <= horizon - 15:
+                    continue
+                la, ln = pos_at(t)
+                tt = prayer.times(la, ln, d)
+                start = rel(dd, tt[key])
+                nxt = {"imsak": tt["gunes"] - 10, "ogle": tt["ikindi"], "ikindi": tt["aksam"] - 15,
+                       "aksam": tt["yatsi"], "yatsi": tt["yatsi"] + 120}[key]
+                end = min(start + 80, rel(dd, nxt))
+                out.append({"t0": start, "t1": max(start + 20, end), "dwell": 20, "kind": "namaz",
+                            "label": prayer.NAMES["sabah" if key == "imsak" else key], "clock": _hhmm(tt[key])})
+    if kind in ("yemek", "namaz_yemek"):
+        meals = [("Kahvaltı", 450, 570, 25), ("Öğle yemeği", 720, 840, 35), ("Akşam yemeği", 1110, 1230, 35)]
+        for dd in days:
+            for label, a, b, dw in meals:
+                t0, t1 = rel(dd, a), rel(dd, b)
+                if t1 < 25 or t0 > horizon - 20 or (label == "Kahvaltı" and t0 < 0):
+                    continue
+                out.append({"t0": max(t0, 15), "t1": t1, "dwell": dw, "kind": "yemek", "label": label,
+                            "clock": _hhmm(a)})
+    if kind == "dinlenme":
+        k = 1
+        while k * 120 < dur - 20 and k <= 5:
+            out.append({"t0": k * 120 - 45, "t1": k * 120 + 5, "dwell": 15, "kind": "dinlenme",
+                        "label": "Dinlenme molası", "clock": _clock(depart, k * 120)})
+            k += 1
+    out.sort(key=lambda w: w["t0"])
+    return out[:6]
+
+
+async def _nearby_poi(lat: float, lng: float, kind: str) -> Optional[dict]:
+    """Mola durağının yakınındaki cami ya da lokanta (Google, ucuz kademe; 30 gün önbellek, günlük sınır)."""
+    typ = _POI_TYPE.get(kind)
+    if not typ or not config.GOOGLE_PLACES_API_KEY:
+        return None
+    ck = f"poi:{typ}:{round(lat, 3)}:{round(lng, 3)}"
+    hit = await cache.get_json(ck)
+    if hit is not None:
+        return hit or None
+    if await cache.incr(f"poicap:{time.strftime('%Y%m%d', time.gmtime())}", 90000) > 300:
+        return None
+    body = {"includedTypes": [typ], "maxResultCount": 1, "rankPreference": "DISTANCE", "languageCode": "tr",
+            "locationRestriction": {"circle": {"center": {"latitude": lat, "longitude": lng}, "radius": 800.0}}}
+    res = None
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(6.0, connect=3.0)) as client:
+            r = await client.post("https://places.googleapis.com/v1/places:searchNearby", json=body,
+                                  headers={"X-Goog-Api-Key": config.GOOGLE_PLACES_API_KEY,
+                                           "X-Goog-FieldMask": "places.displayName,places.location"})
+        if r.status_code == 200:
+            pl = (r.json().get("places") or [None])[0]
+            if pl and (pl.get("location") or {}).get("latitude") is not None:
+                res = {"name": (pl.get("displayName") or {}).get("text") or "",
+                       "distanceM": places.distance_m(lat, lng, pl["location"]["latitude"], pl["location"]["longitude"])}
+    except Exception as e:
+        log.warning("Mola yeri araması: %s", e)
+        return None
+    await cache.set_json(ck, res or {}, 30 * 86400)
+    return res
+
+
 async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str], start_soc: int,
                reserve: int = 10, min_kw: int = 50, route_index: int = 0, limit: Optional[int] = None,
                arrive_soc: Optional[int] = None, avoid: Optional[dict] = None, via: Optional[list] = None,
-               operators: Optional[list] = None) -> dict:
+               operators: Optional[list] = None, breaks_kind: Optional[str] = None,
+               depart_at: Optional[int] = None) -> dict:
     """arrive_soc: varışta en az kalması istenen batarya (%). avoid: otoyol / ücretli yol / feribot kullanma.
     via: ara duraklar (Google Routes waypoint biçiminde, en fazla 3). operators: tercih edilen şarj firmaları."""
     cat = {x["id"]: x for x in news._catalog()}
@@ -474,6 +625,16 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
             e += _interp(climb[0], climb[1], b) - _interp(climb[0], climb[1], a)
         return max(0.0, e) if b - a > 0 else e
 
+    # Çıkış saati ve mola pencereleri (namaz / yemek / dinlenme)
+    depart = datetime.fromtimestamp(depart_at, TR) if depart_at else datetime.now(TR)
+    dur = float(route["durationMin"])
+
+    def drive_min(km: float) -> float:
+        return dur * km / max(0.1, total)
+
+    windows = _break_windows(breaks_kind, depart, dur, pts_all, _cum(pts_all)) \
+        if breaks_kind in BREAK_KINDS and total > 40 else []
+
     final = max(reserve, arrive_soc or reserve)        # varışta istenen en az batarya
     cap = 90.0 if final > 20 else 80.0
     pos, soc, stops, warnings = 0.0, float(start_soc), [], []
@@ -483,19 +644,21 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
         # Tercih edilen firmalarla dene; olmazsa tüm firmalar (uyarıyla)
         try:
             opt = _optimal(v, [s for s in stations if s.get("operator") in prefs], total, float(start_soc),
-                           float(reserve), float(final), cap, energy)
+                           float(reserve), float(final), cap, energy, windows, drive_min)
         except Exception as e:
             log.warning("Firma tercihli eniyileme hatası: %s", e)
         if opt is None:
             warnings.append("Seçtiğin firmalarla bu rota tamamlanamıyor; diğer firmaların istasyonları da kullanıldı")
     try:
         if opt is None:
-            opt = _optimal(v, stations, total, float(start_soc), float(reserve), float(final), cap, energy)
+            opt = _optimal(v, stations, total, float(start_soc), float(reserve), float(final), cap, energy,
+                           windows, drive_min)
     except Exception as e:
         log.warning("Durak eniyileme hatası: %s", e)
     if opt is not None:
-        for st, arr, dep in opt:
+        for st, arr, dep, taken in opt:
             stops.append({
+                "_taken": taken,
                 "id": st["id"], "name": st["name"], "operator": st["operator"], "address": st["address"],
                 "lat": st["lat"], "lng": st["lng"], "maxKw": st["maxKw"], "available": st.get("availableCount"),
                 "total": st.get("totalCount"), "green": bool(st.get("green")), "reliability": st.get("reliability"), "routeKm": st["routeKm"], "detourKm": st["detourKm"],
@@ -538,6 +701,33 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
         pos, soc = best["routeKm"], target
 
     arrive_dest = soc - energy(pos, total)
+    # Zaman çizelgesi: her durağa varış / çıkış saati, molalar (şarj sürerken verilen namaz, yemek, dinlenme)
+    acc, done, timeline = 0.0, 0, []
+    for s in stops:
+        taken = s.pop("_taken", 0)
+        t_arr = drive_min(s["routeKm"]) + acc
+        dwell = max([w["dwell"] for b, w in enumerate(windows) if taken & (1 << b)] or [0])
+        stay = max(s["chargeMin"], dwell) + STOP_OVERHEAD_MIN
+        s["arriveAt"], s["departAt"] = _clock(depart, t_arr), _clock(depart, t_arr + stay)
+        if taken:
+            s["breaks"] = [{"kind": w["kind"], "label": w["label"], "time": w["clock"]}
+                           for b, w in enumerate(windows) if taken & (1 << b)]
+            s["breakMin"] = int(dwell)
+            poi = await _nearby_poi(s["lat"], s["lng"], s["breaks"][0]["kind"])
+            if poi:
+                s["nearby"] = poi
+        timeline.append((t_arr, acc))
+        acc += stay + s.get("detourKm", 0) * DETOUR_MIN_PER_KM
+        done |= taken
+    trip_min = dur + acc
+    break_notes = []
+    for b, w in enumerate(windows):
+        if done & (1 << b) or w["t0"] > trip_min - 10:
+            continue
+        before = max([a for t, a in timeline if t <= w["t0"]] or [0.0])
+        km = max(0, min(total, (w["t0"] - before) / max(1.0, dur) * total))
+        break_notes.append(f"{w['label']} ({w['clock']}) bir şarj durağına denk gelmedi; o saatte yolun yaklaşık "
+                           f"{round(km)}. km'sinde olacaksın, oralarda {int(w['dwell'])} dakikalık bir mola ver.")
     # Doluluk geçmişi (varsa): durak saatinde genelde ne kadar boş
     for s in stops:
         pat = await occupancy.pattern(s["id"])
@@ -561,7 +751,10 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
         "routeIndex": route_index,
         "alternatives": [{"index": i, "distanceKm": r["distanceKm"], "durationMin": r["durationMin"],
                           "polyline": r["polyline"]} for i, r in enumerate(routes)],
-        "stops": stops, "chargeMin": charge_total, "totalMin": route["durationMin"] + charge_total,
+        "stops": stops, "chargeMin": charge_total,
+        "totalMin": round(trip_min) if stops or windows else route["durationMin"],
+        "departAt": depart.strftime("%H:%M"), "arriveAt": _clock(depart, trip_min),
+        "breakKind": breaks_kind if windows else None, "breakNotes": break_notes,
         "arriveSoc": round(arrive_dest), "arriveTarget": final, "kwh": round(kwh_total, 1),
         "costTl": round(cost_total) if priced and stops else (0 if not stops else None),
         "stationsFound": len(stations), "warnings": warnings,

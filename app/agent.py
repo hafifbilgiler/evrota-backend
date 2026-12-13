@@ -86,7 +86,9 @@ TOOLS = [{"functionDeclarations": [
          "baslangic_yuzde": {"type": "integer", "description": "Çıkıştaki şarj %, bilinmiyorsa 80"},
          "ara_duraklar": {"type": "array", "items": {"type": "string"}, "description": "Yolda uğranacak yerler (en fazla 3), ör. ['Bolu']"},
          "firmalar": {"type": "array", "items": {"type": "string"},
-                      "description": "Sadece bu firmalarda şarj (tercih): " + ", ".join(places.OPERATOR_NAMES)}},
+                      "description": "Sadece bu firmalarda şarj (tercih): " + ", ".join(places.OPERATOR_NAMES)},
+         "mola": {"type": "string", "enum": ["namaz", "yemek", "namaz_yemek", "dinlenme"],
+                  "description": "Şarj duraklarını namaz vakitlerine, yemek saatlerine ya da 2 saatte bir dinlenmeye denk getir"}},
          "required": ["varis"]}},
     {"name": "kayitli_yere_git",
      "description": "Kullanıcının uygulamada kayıtlı ev ya da iş yerine Google Maps yol tarifini açar (şarj durağı hesaplamaz).",
@@ -297,10 +299,12 @@ async def _run_tool(name: str, args: dict, ctx: dict, stations_fn) -> dict:
         res = await route_planner.plan(ctx.get("_device", "agent"),
             {"location": {"latLng": {"latitude": round(ctx["lat"], 3), "longitude": round(ctx["lng"], 3)}}},
             dest, ctx.get("vehicleId"), soc,
-            via=[{"address": n + ", Türkiye"} for n in via_names], operators=ops)
+            via=[{"address": n + ", Türkiye"} for n in via_names], operators=ops,
+            breaks_kind=args.get("mola") if args.get("mola") in route_planner.BREAK_KINDS else None)
         if "error" in res:
             return {"hata": res["error"]}
-        act = {"type": "route", "dest": varis, "startSoc": soc, "via": via_names, "operators": ops}
+        act = {"type": "route", "dest": varis, "startSoc": soc, "via": via_names, "operators": ops,
+               "breaks": args.get("mola") if args.get("mola") in route_planner.BREAK_KINDS else None}
         if saved:
             act.update({"key": key})
         _action(ctx, act)
@@ -311,8 +315,11 @@ async def _run_tool(name: str, args: dict, ctx: dict, stations_fn) -> dict:
                 "maxKw": s.get("maxKw"), "address": s.get("address"), "mapsUri": None}
         return {"mesafe_km": res["distanceKm"], "surus_dk": res["driveMin"], "toplam_dk": res["totalMin"],
                 "varis_yuzde": res["arriveSoc"], "varsayim": res["assumptions"], "uyarilar": res["warnings"],
+                "varis_saati": res.get("arriveAt"), "mola_notlari": res.get("breakNotes") or [],
                 "duraklar": [{"ad": s["name"], "firma": s["operator"], "rota_km": s["routeKm"], "kw": s["maxKw"],
-                              "varis_yuzde": s["arriveSoc"], "cikis_yuzde": s["departSoc"], "sarj_dk": s["chargeMin"]}
+                              "varis_yuzde": s["arriveSoc"], "cikis_yuzde": s["departSoc"], "sarj_dk": s["chargeMin"],
+                              "varis_saati": s.get("arriveAt"), "mola": [b["label"] for b in s.get("breaks") or []],
+                              "yakindaki_yer": (s.get("nearby") or {}).get("name")}
                              for s in res["stops"]]}
     if name == "maliyet_hesapla":
         v = _find(cat, args.get("arac_id")) or _find(cat, ctx.get("vehicleId"))

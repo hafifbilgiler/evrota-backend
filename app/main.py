@@ -23,7 +23,8 @@ EVrota backend
   POST /stations/{id}/ratings/report                          yorumu bildir (uygunsuz içerik)
   POST /support/ticket              destek kaydı (istek, şikayet, öneri, arıza, eksik istasyon), Slack bildirimi
   GET  /support/tickets             kullanıcının kendi destek kayıtları ve cevaplar
-  POST /route/plan                  şarj duraklı rota planı (araca, mevsime, rezerve göre)
+  POST /route/plan                  şarj duraklı rota planı (araca, mevsime, rezerve göre); breaks: namaz / yemek /
+                                     namaz_yemek / dinlenme (şarj durakları mola saatine denk gelir), departAt: çıkış zamanı
   POST /agent/chat                   AI EV asistanı (Gemini + EVrota verisiyle fonksiyon çağrısı); "actions": uygulamanın yapacağı
                                      eylemler (kayıtlı yere yol tarifi, şarj duraklı rotayı aç)
   PUT/DELETE /me/push               bildirim anahtarı (FCM) ve bildirim tercihleri
@@ -55,7 +56,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.27.0"
+VERSION = "0.28.0"
 
 
 @asynccontextmanager
@@ -784,6 +785,8 @@ class RouteIn(BaseModel):
     avoidFerries: bool = False
     via: list[ViaIn] = Field(default_factory=list, max_length=3)        # ara duraklar
     operators: list[str] = Field(default_factory=list, max_length=12)   # tercih edilen şarj firmaları
+    breaks: Optional[str] = Field(default=None, pattern="^(namaz|yemek|namaz_yemek|dinlenme)$")   # mola tercihi
+    departAt: Optional[int] = None                                       # çıkış zamanı (epoch sn); yoksa şimdi
 
 
 @app.post("/route/plan")
@@ -807,7 +810,10 @@ async def route_plan(body: RouteIn, request: Request, device: str = Depends(auth
                                    avoid={"avoidHighways": body.avoidHighways, "avoidTolls": body.avoidTolls,
                                           "avoidFerries": body.avoidFerries},
                                    via=[w for w in (_waypoint(x) for x in body.via) if w],
-                                   operators=[o for o in body.operators if o in places.OPERATOR_NAMES])
+                                   operators=[o for o in body.operators if o in places.OPERATOR_NAMES],
+                                   breaks_kind=body.breaks,
+                                   depart_at=body.departAt if body.departAt and
+                                   time.time() - 3600 < body.departAt < time.time() + 8 * 86400 else None)
     if "error" in res:
         raise HTTPException(422, res["error"])
     return res

@@ -1,6 +1,7 @@
 # Fiyatlar: değiştirip `kubectl apply -f k8s/20-configmap-prices.yaml` yapın,
 # pod ~1 dk içinde yeni dosyayı görür (yeniden başlatma gerekmez).
 # null bırakılan alanlar uygulamada otomatik doldurulmaz.
+# operators[].phone: firmanın çağrı merkezi ("Firmayı ara"), operators[].app: Android paket adı (isteğe bağlı).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -27,6 +28,7 @@ data:
         "operators": [
           {
             "name": "ZES",
+            "phone": "0850 339 99 37",
             "dcTlKwh": 12.99,
             "acTlKwh": 10.99,
             "not": "DC-1 12,99; DC-2 (yüksek güç) 16,49"
