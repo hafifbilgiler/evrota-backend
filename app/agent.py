@@ -23,7 +23,7 @@ from typing import Awaitable, Callable, Optional
 
 import httpx
 
-from . import cache, config, news, occupancy, places, route_planner
+from . import cache, config, news, occupancy, places, prayer, route_planner
 
 log = logging.getLogger("evrota.agent")
 
@@ -47,6 +47,7 @@ Kurallar:
   kartlar olarak OTOMATİK gösterir. Bu yüzden "link veremiyorum" deme; "aşağıdaki karta dokunarak yol
   tarifini başlatabilirsin" de. Uygulamada olmayan ekranlardan veya düğmelerden bahsetme.
 - İstasyon adını yazarken firma adını ve mesafeyi de yaz (ör. "Eşarj · 350 m, 2 boş soket").
+- Namaz vakti sorulursa namaz_vakitleri kullan (konumdan hesaplanır); vakit uydurma.
 - Kullanıcı "eve git", "işe götür" gibi kayıtlı yerine gitmek isterse kayitli_yere_git kullan; uygulama Google Maps
   yol tarifini kendisi açar. Şarj duraklı yolculuk isterse (ör. "eve şarj duraklı rota", "Antalya'ya rota çiz")
   rota_planla kullan; varış "ev" ya da "iş" olabilir. Ara durak ("Bolu'da dur") ve firma tercihi ("sadece ZES")
@@ -90,6 +91,9 @@ TOOLS = [{"functionDeclarations": [
          "mola": {"type": "string", "enum": ["namaz", "yemek", "namaz_yemek", "dinlenme"],
                   "description": "Şarj duraklarını namaz vakitlerine, yemek saatlerine ya da 2 saatte bir dinlenmeye denk getir"}},
          "required": ["varis"]}},
+    {"name": "namaz_vakitleri",
+     "description": "Kullanıcının şu anki konumuna göre bugünün namaz vakitleri ve sıradaki vakit (hesaplanmış, yaklaşık).",
+     "parameters": {"type": "object", "properties": {}}},
     {"name": "kayitli_yere_git",
      "description": "Kullanıcının uygulamada kayıtlı ev ya da iş yerine Google Maps yol tarifini açar (şarj durağı hesaplamaz).",
      "parameters": {"type": "object", "properties": {
@@ -272,6 +276,21 @@ async def _run_tool(name: str, args: dict, ctx: dict, stations_fn) -> dict:
         return {"arac": _v(v)["ad"], "senaryo_menzil_km": int(real), "ilk_bacak_km": int(first),
                 "sarj_duragi": stops, "toplam_sarj_dk": stops * v["dc10to80Min"],
                 "varsayim": f"%{start} ile çıkış, %10'da şarj, %10→%80 dolum"}
+    if name == "namaz_vakitleri":
+        if ctx.get("lat") is None:
+            return {"hata": "Konum yok. Kullanıcı uygulamada konum iznini açmalı."}
+        from datetime import datetime, timedelta, timezone
+        now = datetime.now(timezone(timedelta(hours=3)))
+        t = prayer.times(ctx["lat"], ctx["lng"], now.date())
+        names = {"imsak": "İmsak", "gunes": "Güneş", "ogle": "Öğle", "ikindi": "İkindi", "aksam": "Akşam", "yatsi": "Yatsı"}
+        cur = now.hour * 60 + now.minute
+        nxt = next(((names[k], v) for k, v in t.items() if v > cur), None)
+        if nxt is None:      # yatsıdan sonra: yarının imsakı
+            nxt = ("İmsak (yarın)", 1440 + prayer.times(ctx["lat"], ctx["lng"], (now + timedelta(days=1)).date())["imsak"])
+        fmt = lambda m: f"{(m % 1440) // 60:02d}:{m % 60:02d}"
+        return {"vakitler": {names[k]: fmt(v) for k, v in t.items()},
+                "siradaki": {"vakit": nxt[0], "saat": fmt(nxt[1]), "kalan_dk": nxt[1] - cur},
+                "not": "Konuma göre hesaplanmıştır, Diyanet takviminden birkaç dakika farklı olabilir."}
     if name == "kayitli_yere_git":
         key = "is" if str(args.get("yer", "")).lower() in ("is", "iş") else "ev"
         label, low, to = ("İş", "iş", "işe") if key == "is" else ("Ev", "ev", "eve")

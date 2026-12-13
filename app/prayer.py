@@ -1,14 +1,14 @@
 """
 Namaz vakitleri (astronomik hesap, internet gerekmez). Diyanet'in yöntemine yakın:
 imsak güneş 18 derece altında, yatsı 17 derece, ikindi gölge boyu 1 (asr-ı evvel), temkinler
-(öğle +5, ikindi +4, akşam +7 dk). Rota molası planı için; birkaç dakikalık sapma olabilir.
+(güneş -7, öğle +5, ikindi +4, akşam +7 dk). Rota molası planı için; birkaç dakikalık sapma olabilir.
 Dönen değerler: yerel saatte (Türkiye, UTC+3) gece yarısından itibaren dakika.
 """
 import math
 from datetime import date
 
 TZ = 3.0
-TEMKIN = {"ogle": 5, "ikindi": 4, "aksam": 7}
+TEMKIN = {"gunes": -7, "ogle": 5, "ikindi": 4, "aksam": 7}
 NAMES = {"sabah": "Sabah namazı", "ogle": "Öğle namazı", "ikindi": "İkindi namazı",
          "aksam": "Akşam namazı", "yatsi": "Yatsı namazı"}
 
