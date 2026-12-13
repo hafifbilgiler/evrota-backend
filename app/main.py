@@ -24,7 +24,8 @@ EVrota backend
   POST /support/ticket              destek kaydı (istek, şikayet, öneri, arıza, eksik istasyon), Slack bildirimi
   GET  /support/tickets             kullanıcının kendi destek kayıtları ve cevaplar
   POST /route/plan                  şarj duraklı rota planı (araca, mevsime, rezerve göre)
-  POST /agent/chat                   AI EV asistanı (Gemini + EVrota verisiyle fonksiyon çağrısı)
+  POST /agent/chat                   AI EV asistanı (Gemini + EVrota verisiyle fonksiyon çağrısı); "actions": uygulamanın yapacağı
+                                     eylemler (kayıtlı yere yol tarifi, şarj duraklı rotayı aç)
   PUT/DELETE /me/push               bildirim anahtarı (FCM) ve bildirim tercihleri
   POST/DELETE /stations/{id}/watch  "boşalınca haber ver" (2 saat geçerli, tek seferlik)
   GET/POST /me/premium              Premium durumu · Google Play satın almasını doğrula
@@ -48,13 +49,13 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from . import agent, auth, cache, campaign, config, db, epdk, google_auth, grid, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, slackbot, watch
+from . import agent, auth, cache, campaign, config, db, epdk, google_auth, grid, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, slackbot, watch
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.26.0"
+VERSION = "0.27.0"
 
 
 @asynccontextmanager
@@ -274,6 +275,7 @@ async def _attach_counts(payload: dict, lat: float, lng: float, radius: int, ope
 async def _attach_reports(stations: list) -> None:
     """Her istasyona son kullanıcı bildirimlerinin özetini ve kullanıcı puanını ekler (Redis'e tek seferde)."""
     await _report_summaries(stations)
+    await reliability.attach(stations)        # "yüzde 92 çalışır" (yeterli veri varsa)
     if stations and db.ready():
         try:
             avgs = await db.rating_avgs([s["id"] for s in stations])
@@ -463,6 +465,7 @@ async def add_report(station_id: str, body: ReportIn, device: str = Depends(auth
     await r.zadd(f"rep:{station_id}", {json.dumps({"id": rid, "dev": device[:8], "type": body.type,
                                                    "note": body.note[:200]}): now})
     await r.expire(f"rep:{station_id}", config.REPORT_TTL)
+    await reliability.add_report(station_id, body.type)      # 30 günlük güvenilirlik puanı
     return {"ok": True, "id": rid, "summary": await _report_summary(station_id)}
 
 
@@ -745,6 +748,24 @@ async def station_ratings(station_id: str, owner: str = Depends(auth.require_own
 
 
 # ── Rota planlayıcı ────────────────────────────────────────────
+class ViaIn(BaseModel):
+    name: str = Field(default="", max_length=120)
+    placeId: Optional[str] = Field(default=None, max_length=300)
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lng: Optional[float] = Field(default=None, ge=-180, le=180)
+
+
+def _waypoint(w: "ViaIn") -> Optional[dict]:
+    """Uygulamadaki ara durak: Google Routes waypoint biçimi (yer kimliği, nokta ya da adres)."""
+    if w.placeId:
+        return {"placeId": w.placeId}
+    if w.lat is not None and w.lng is not None:
+        return {"location": {"latLng": {"latitude": round(w.lat, 3), "longitude": round(w.lng, 3)}}}
+    if w.name.strip():
+        return {"address": w.name.strip() + ", Türkiye"}
+    return None
+
+
 class RouteIn(BaseModel):
     originLat: float = Field(ge=-90, le=90)
     originLng: float = Field(ge=-180, le=180)
@@ -761,6 +782,8 @@ class RouteIn(BaseModel):
     avoidHighways: bool = False
     avoidTolls: bool = False
     avoidFerries: bool = False
+    via: list[ViaIn] = Field(default_factory=list, max_length=3)        # ara duraklar
+    operators: list[str] = Field(default_factory=list, max_length=12)   # tercih edilen şarj firmaları
 
 
 @app.post("/route/plan")
@@ -782,7 +805,9 @@ async def route_plan(body: RouteIn, request: Request, device: str = Depends(auth
     res = await route_planner.plan(device, origin, dest, body.vehicleId, body.startSoc, body.reserveSoc, body.minKw,
                                    body.routeIndex, lim, arrive_soc=body.arriveSoc,
                                    avoid={"avoidHighways": body.avoidHighways, "avoidTolls": body.avoidTolls,
-                                          "avoidFerries": body.avoidFerries})
+                                          "avoidFerries": body.avoidFerries},
+                                   via=[w for w in (_waypoint(x) for x in body.via) if w],
+                                   operators=[o for o in body.operators if o in places.OPERATOR_NAMES])
     if "error" in res:
         raise HTTPException(422, res["error"])
     return res
@@ -818,11 +843,13 @@ class ChatIn(BaseModel):
     lat: Optional[float] = Field(default=None, ge=-90, le=90)
     lng: Optional[float] = Field(default=None, ge=-180, le=180)
     vehicleId: Optional[str] = Field(default=None, max_length=80)
+    saved: Optional[dict[str, ViaIn]] = None      # kayıtlı ev / iş (asistan "eve git", "eve rota" için)
 
 
 @app.post("/agent/chat")
 async def agent_chat(body: ChatIn, request: Request, device: str = Depends(auth.require_device)):
-    ctx = {"lat": body.lat if body.lng is not None else None, "lng": body.lng, "vehicleId": body.vehicleId}
+    ctx = {"lat": body.lat if body.lng is not None else None, "lng": body.lng, "vehicleId": body.vehicleId,
+           "saved": {k: v.model_dump() for k, v in (body.saved or {}).items() if k in ("ev", "is")}}
     lim = config.AGENT_DAILY_LIMIT_PREMIUM if await premium.is_premium(auth.owner_of(request)) else None
     return await agent.chat(device, [m.model_dump() for m in body.messages], ctx, _agent_stations, lim)
 

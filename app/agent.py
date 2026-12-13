@@ -8,6 +8,8 @@ EVrota'nın gerçek verisini araç (tool) olarak çağırır:
   - arac_karsilastir    : 2-3 aracı teknik verilerle yan yana
   - yolculuk_hesapla    : mesafe + araç + senaryo → şarj durağı sayısı ve süresi
   - maliyet_hesapla     : km + tüketim + kWh fiyatı → tutar
+  - rota_planla         : şarj duraklı rota (ara durak, firma tercihi, kayıtlı ev/iş); uygulamaya "Rotayı aç" eylemi
+  - kayitli_yere_git    : kayıtlı ev/iş yerine yol tarifi (uygulama Google Maps'i açar)
 
 Güvenlik/maliyet: cihaz başına günlük mesaj sınırı, mesaj ve geçmiş uzunluk sınırı,
 en fazla 4 araç-çağrısı turu, "thinking" kapalı (token tasarrufu).
@@ -45,6 +47,10 @@ Kurallar:
   kartlar olarak OTOMATİK gösterir. Bu yüzden "link veremiyorum" deme; "aşağıdaki karta dokunarak yol
   tarifini başlatabilirsin" de. Uygulamada olmayan ekranlardan veya düğmelerden bahsetme.
 - İstasyon adını yazarken firma adını ve mesafeyi de yaz (ör. "Eşarj · 350 m, 2 boş soket").
+- Kullanıcı "eve git", "işe götür" gibi kayıtlı yerine gitmek isterse kayitli_yere_git kullan; uygulama Google Maps
+  yol tarifini kendisi açar. Şarj duraklı yolculuk isterse (ör. "eve şarj duraklı rota", "Antalya'ya rota çiz")
+  rota_planla kullan; varış "ev" ya da "iş" olabilir. Ara durak ("Bolu'da dur") ve firma tercihi ("sadece ZES")
+  varsa onları da ver. Rota planlanınca uygulama "Rotayı aç" düğmesi gösterir, kullanıcıya bundan bahset.
 Kullanıcı bağlamı: {ctx}"""
 
 TOOLS = [{"functionDeclarations": [
@@ -76,9 +82,16 @@ TOOLS = [{"functionDeclarations": [
     {"name": "rota_planla",
      "description": "Kullanıcının konumundan bir varış yerine, aracına göre şarj duraklı rota planlar (durak, şarj süresi, varış %).",
      "parameters": {"type": "object", "properties": {
-         "varis": {"type": "string", "description": "Varış yeri, ör. 'Antalya' veya 'Ankara Kızılay'"},
-         "baslangic_yuzde": {"type": "integer", "description": "Çıkıştaki şarj %, bilinmiyorsa 80"}},
+         "varis": {"type": "string", "description": "Varış yeri, ör. 'Antalya', 'Ankara Kızılay'; kayıtlı yerler için 'ev' ya da 'iş'"},
+         "baslangic_yuzde": {"type": "integer", "description": "Çıkıştaki şarj %, bilinmiyorsa 80"},
+         "ara_duraklar": {"type": "array", "items": {"type": "string"}, "description": "Yolda uğranacak yerler (en fazla 3), ör. ['Bolu']"},
+         "firmalar": {"type": "array", "items": {"type": "string"},
+                      "description": "Sadece bu firmalarda şarj (tercih): " + ", ".join(places.OPERATOR_NAMES)}},
          "required": ["varis"]}},
+    {"name": "kayitli_yere_git",
+     "description": "Kullanıcının uygulamada kayıtlı ev ya da iş yerine Google Maps yol tarifini açar (şarj durağı hesaplamaz).",
+     "parameters": {"type": "object", "properties": {
+         "yer": {"type": "string", "enum": ["ev", "is"]}}, "required": ["yer"]}},
     {"name": "sarj_fiyatlari",
      "description": "Türkiye'deki şarj operatörlerinin güncel AC/DC kWh fiyatları (EVrota'nın düzenli güncellediği liste, tarihli).",
      "parameters": {"type": "object", "properties": {
@@ -257,15 +270,40 @@ async def _run_tool(name: str, args: dict, ctx: dict, stations_fn) -> dict:
         return {"arac": _v(v)["ad"], "senaryo_menzil_km": int(real), "ilk_bacak_km": int(first),
                 "sarj_duragi": stops, "toplam_sarj_dk": stops * v["dc10to80Min"],
                 "varsayim": f"%{start} ile çıkış, %10'da şarj, %10→%80 dolum"}
+    if name == "kayitli_yere_git":
+        key = "is" if str(args.get("yer", "")).lower() in ("is", "iş") else "ev"
+        label, low, to = ("İş", "iş", "işe") if key == "is" else ("Ev", "ev", "eve")
+        if not (ctx.get("saved") or {}).get(key):
+            return {"hata": f"Kullanıcının kayıtlı {low} yeri yok. Rota sekmesinde '{label} ekle' ile haritadan kaydedebilir."}
+        _action(ctx, {"type": "nav_saved", "key": key})
+        return {"tamam": True, "not": f"Uygulama {to} Google Maps yol tarifini açıyor"}
     if name == "rota_planla":
         if ctx.get("lat") is None:
             return {"hata": "Konum yok. Kullanıcı uygulamada konum iznini açmalı."}
+        varis = str(args.get("varis", "")).strip()[:120]
+        key = _saved_key(varis)
+        saved = (ctx.get("saved") or {}).get(key) if key else None
+        if key and not saved:
+            return {"hata": f"Kullanıcının kayıtlı {'iş' if key == 'is' else 'ev'} yeri yok; Rota sekmesinden kaydedebilir."}
+        if saved:
+            dest = _saved_dest(saved)
+            varis = saved.get("name") or varis
+        else:
+            dest = {"address": varis + ", Türkiye"}
+        via_names = [str(x).strip()[:80] for x in (args.get("ara_duraklar") or []) if str(x).strip()][:3]
+        want = {str(x).strip().lower() for x in (args.get("firmalar") or [])}
+        ops = [o for o in places.OPERATOR_NAMES if o.lower() in want]
+        soc = max(10, min(int(args.get("baslangic_yuzde") or 80), 100))
         res = await route_planner.plan(ctx.get("_device", "agent"),
             {"location": {"latLng": {"latitude": round(ctx["lat"], 3), "longitude": round(ctx["lng"], 3)}}},
-            {"address": str(args.get("varis", ""))[:120] + ", Türkiye"}, ctx.get("vehicleId"),
-            max(10, min(int(args.get("baslangic_yuzde") or 80), 100)))
+            dest, ctx.get("vehicleId"), soc,
+            via=[{"address": n + ", Türkiye"} for n in via_names], operators=ops)
         if "error" in res:
             return {"hata": res["error"]}
+        act = {"type": "route", "dest": varis, "startSoc": soc, "via": via_names, "operators": ops}
+        if saved:
+            act.update({"key": key})
+        _action(ctx, act)
         for s in res["stops"]:
             ctx.setdefault("_places", {})[s["id"]] = {
                 "id": s["id"], "name": s["name"], "operator": s.get("operator"), "lat": s["lat"], "lng": s["lng"],
@@ -286,6 +324,29 @@ async def _run_tool(name: str, args: dict, ctx: dict, stations_fn) -> dict:
                 "kwh_fiyat_tl": price, "tutar_tl": round(kwh * price) if price else None,
                 "not": None if price else "Güncel kWh fiyatı tanımlı değil; kullanıcıya fiyatı sor"}
     return {"hata": "Bilinmeyen fonksiyon"}
+
+
+def _action(ctx: dict, a: dict) -> None:
+    """Uygulamanın kendisinin yapacağı eylem (yol tarifi aç, rotayı aç). Aynı türden sonuncusu geçerli."""
+    acts = [x for x in ctx.get("_actions", []) if x.get("type") != a.get("type")]
+    ctx["_actions"] = acts + [a]
+
+
+def _saved_key(text: str) -> Optional[str]:
+    t = text.lower().replace("'", "").replace("’", "").strip()
+    if t in ("ev", "eve", "evim", "evime", "ev adresim"):
+        return "ev"
+    if t in ("iş", "is", "işe", "ise", "iş yeri", "işyeri", "iş yerim", "işyerim", "ofis"):
+        return "is"
+    return None
+
+
+def _saved_dest(s: dict) -> dict:
+    if s.get("lat") is not None and s.get("lng") is not None:
+        return {"location": {"latLng": {"latitude": round(s["lat"], 3), "longitude": round(s["lng"], 3)}}}
+    if s.get("placeId"):
+        return {"placeId": s["placeId"]}
+    return {"address": (s.get("name") or "") + ", Türkiye"}
 
 
 class _ProviderDown(Exception):
@@ -464,5 +525,5 @@ async def chat(device: str, messages: list, ctx: dict,
                 continue
             return {"reply": text or "Bunu yanıtlayamadım, farklı sorar mısın?", "available": True,
                     "provider": name, "tools": used_tools, "places": _places_for(text, ctx),
-                    "remaining": max(0, limit - used)}
+                    "actions": ctx.get("_actions", []), "remaining": max(0, limit - used)}
     return {"reply": "Asistan şu an bakımda, kısa süre içinde tekrar açılacak.", "available": False}

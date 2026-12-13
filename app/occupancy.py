@@ -14,7 +14,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from . import cache
+from . import cache, reliability
 
 TR = timezone(timedelta(hours=3))
 TTL = 90 * 86400
@@ -36,6 +36,9 @@ async def record(stations: list) -> None:
                 continue
             if not await r.set(f"occ_seen:{s['id']}:{q}", 1, ex=1000, nx=True):
                 continue
+            smp = reliability.socket_sample(s)        # güvenilirlik: arızalı soket oranı
+            if smp:
+                reliability.add_socket_sample(pipe, s["id"], smp[0], smp[1])
             k = f"occ:{s['id']}"
             pipe.hincrby(k, f"{slot}:a", int(avail))
             pipe.hincrby(k, f"{slot}:t", int(total))

@@ -22,7 +22,7 @@ from typing import Optional
 
 import httpx
 
-from . import cache, config, epdk, news, occupancy, places
+from . import cache, config, epdk, news, occupancy, places, reliability
 
 log = logging.getLogger("evrota.route")
 TR = timezone(timedelta(hours=3))
@@ -84,10 +84,13 @@ def _project(pts: list, cum: list, p) -> tuple:
     return cum[bi], best
 
 
-async def _routes(client, origin: dict, dest: dict, avoid: Optional[dict] = None) -> list:
-    """Ana rota + Google'ın önerdiği alternatifler (en fazla 3). avoid: {"avoidTolls","avoidHighways","avoidFerries"}."""
-    body = {"origin": origin, "destination": dest, "travelMode": "DRIVE", "computeAlternativeRoutes": True,
+async def _routes(client, origin: dict, dest: dict, avoid: Optional[dict] = None, via: Optional[list] = None) -> list:
+    """Ana rota + Google'ın önerdiği alternatifler (en fazla 3). avoid: {"avoidTolls","avoidHighways","avoidFerries"}.
+    via: ara duraklar (Google ara durakla alternatif rota vermez, tek rota gelir)."""
+    body = {"origin": origin, "destination": dest, "travelMode": "DRIVE", "computeAlternativeRoutes": not via,
             "routingPreference": "TRAFFIC_UNAWARE", "languageCode": "tr", "units": "METRIC"}
+    if via:
+        body["intermediates"] = via
     mods = {k: True for k, v in (avoid or {}).items() if v}
     if mods:
         body["routeModifiers"] = mods
@@ -102,11 +105,14 @@ async def _routes(client, origin: dict, dest: dict, avoid: Optional[dict] = None
         # Çıkış ve varış aynı yerse Google mesafesiz / çizgisiz rota döner: atla (yoksa sunucu hatası olurdu)
         if not x.get("distanceMeters") or not ((x.get("polyline") or {}).get("encodedPolyline")):
             continue
-        end = ((x.get("legs") or [{}])[-1].get("endLocation") or {}).get("latLng") or {}
+        legs = x.get("legs") or [{}]
+        end = (legs[-1].get("endLocation") or {}).get("latLng") or {}
+        vias = [((lg.get("endLocation") or {}).get("latLng") or {}) for lg in legs[:-1]]
         out.append({"distanceKm": round(x["distanceMeters"] / 1000, 1),
                     "durationMin": round(int(str(x.get("duration", "0s")).rstrip("s") or 0) / 60),
                     "polyline": x["polyline"]["encodedPolyline"],
-                    "end": [end.get("latitude"), end.get("longitude")]})
+                    "end": [end.get("latitude"), end.get("longitude")],
+                    "viaPts": [[p.get("latitude"), p.get("longitude")] for p in vias if p.get("latitude") is not None]})
     return out
 
 
@@ -333,7 +339,8 @@ def _optimal(v: dict, stations: list, total: float, start_soc: float, reserve: f
     Her durakta iki seçenek denenir: bir sonraki noktaya yetecek kadar ya da üst sınıra kadar şarj
     (bu tür problemlerde en iyi çözüm hep bu iki seçenekten oluşur).
     """
-    cand = [s for s in stations if 15 <= s["routeKm"] <= total - 5 and _compatible(s)]
+    cand = [s for s in stations if 15 <= s["routeKm"] <= total - 5 and _compatible(s)
+            and (s.get("reliability") or {}).get("pct", 100) >= 50]      # sık arızalı istasyon önerilmez
     nodes = [{"routeKm": 0.0}] + cand + [{"routeKm": total}]
     n_end = len(nodes) - 1
     labels = [[] for _ in nodes]          # her düğüm: [(varış %, maliyet dk, önceki düğüm, önceki etiket, önceki çıkış %)]
@@ -342,8 +349,10 @@ def _optimal(v: dict, stations: list, total: float, start_soc: float, reserve: f
     def stop_cost(j: int, arr: float, dep: float) -> float:
         s = nodes[j]
         busy = BUSY_PENALTY_MIN if (s.get("totalCount") and s.get("availableCount") == 0) else 0
+        rel = (s.get("reliability") or {}).get("pct", 100)
+        risk = 0 if rel >= 85 else (100 - rel) / 3          # arıza riski: bekleme/başka istasyona gitme payı (dk)
         return (_charge_minutes(v, s["maxKw"], arr, dep) + STOP_OVERHEAD_MIN
-                + s.get("detourKm", 0) * DETOUR_MIN_PER_KM + busy)
+                + s.get("detourKm", 0) * DETOUR_MIN_PER_KM + busy + risk)
 
     for j in range(n_end):
         if not labels[j]:
@@ -393,8 +402,10 @@ def _optimal(v: dict, stations: list, total: float, start_soc: float, reserve: f
 
 async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str], start_soc: int,
                reserve: int = 10, min_kw: int = 50, route_index: int = 0, limit: Optional[int] = None,
-               arrive_soc: Optional[int] = None, avoid: Optional[dict] = None) -> dict:
-    """arrive_soc: varışta en az kalması istenen batarya (%). avoid: otoyol / ücretli yol / feribot kullanma."""
+               arrive_soc: Optional[int] = None, avoid: Optional[dict] = None, via: Optional[list] = None,
+               operators: Optional[list] = None) -> dict:
+    """arrive_soc: varışta en az kalması istenen batarya (%). avoid: otoyol / ücretli yol / feribot kullanma.
+    via: ara duraklar (Google Routes waypoint biçiminde, en fazla 3). operators: tercih edilen şarj firmaları."""
     cat = {x["id"]: x for x in news._catalog()}
     v = cat.get(vehicle_id or "")
     if not v:
@@ -404,7 +415,9 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
 
     day = time.strftime("%Y%m%d", time.gmtime())
     avoid = {k: bool(v) for k, v in (avoid or {}).items() if v}
-    key_src = json.dumps([origin, dest, min_kw] + ([avoid] if avoid else []), sort_keys=True, ensure_ascii=False)
+    via = (via or [])[:3]
+    key_src = json.dumps([origin, dest, min_kw] + ([avoid] if avoid else []) + ([via] if via else []),
+                         sort_keys=True, ensure_ascii=False)
     gkey = "rp:" + hashlib.sha256(key_src.encode()).hexdigest()[:32]
     routes = await cache.get_json(gkey)
     if not routes:
@@ -413,7 +426,7 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
             extra = "" if limit > config.ROUTE_DAILY_LIMIT else " EVrota Premium ile sınırsız rota planlayabilirsin."
             return {"error": f"Bugünkü rota hakkın doldu ({limit}). Yarın tekrar dene.{extra}"}
         async with httpx.AsyncClient(timeout=httpx.Timeout(25.0, connect=5.0)) as client:
-            routes = await _routes(client, origin, dest, avoid)
+            routes = await _routes(client, origin, dest, avoid, via)
         if not routes:
             return {"error": "Rota bulunamadı; varış yerini listeden seç ya da daha açık yaz"}
         await cache.set_json(gkey, routes, 24 * 3600)
@@ -432,6 +445,7 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
             stations = await _with_epdk(stations, route["polyline"], min_kw)
         except Exception as e:
             log.warning("Rota EPDK istasyonları eklenemedi: %s", e)
+    await reliability.attach(stations)          # sık arızalı istasyonlar elenir / cezalandırılır
     winter = _winter()
     # Gerçek hava: başlangıç ve varış noktalarının ortalaması (alınamazsa mevsime göre)
     pts_all = decode_polyline(route["polyline"])
@@ -464,8 +478,19 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
     cap = 90.0 if final > 20 else 80.0
     pos, soc, stops, warnings = 0.0, float(start_soc), [], []
     opt = None
+    prefs = {o for o in (operators or []) if isinstance(o, str)}
+    if prefs:
+        # Tercih edilen firmalarla dene; olmazsa tüm firmalar (uyarıyla)
+        try:
+            opt = _optimal(v, [s for s in stations if s.get("operator") in prefs], total, float(start_soc),
+                           float(reserve), float(final), cap, energy)
+        except Exception as e:
+            log.warning("Firma tercihli eniyileme hatası: %s", e)
+        if opt is None:
+            warnings.append("Seçtiğin firmalarla bu rota tamamlanamıyor; diğer firmaların istasyonları da kullanıldı")
     try:
-        opt = _optimal(v, stations, total, float(start_soc), float(reserve), float(final), cap, energy)
+        if opt is None:
+            opt = _optimal(v, stations, total, float(start_soc), float(reserve), float(final), cap, energy)
     except Exception as e:
         log.warning("Durak eniyileme hatası: %s", e)
     if opt is not None:
@@ -473,7 +498,7 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
             stops.append({
                 "id": st["id"], "name": st["name"], "operator": st["operator"], "address": st["address"],
                 "lat": st["lat"], "lng": st["lng"], "maxKw": st["maxKw"], "available": st.get("availableCount"),
-                "total": st.get("totalCount"), "green": bool(st.get("green")), "routeKm": st["routeKm"], "detourKm": st["detourKm"],
+                "total": st.get("totalCount"), "green": bool(st.get("green")), "reliability": st.get("reliability"), "routeKm": st["routeKm"], "detourKm": st["detourKm"],
                 "arriveSoc": round(arr), "departSoc": round(dep), "chargeMin": _charge_minutes(v, st["maxKw"], arr, dep),
                 "kwh": round((dep - arr) * kwh_per_pct, 1)})
             pos, soc = st["routeKm"], dep
@@ -481,7 +506,8 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
         reach = pos + (soc - reserve) * km_per_pct
         if soc - energy(pos, total) >= final - 0.5:   # küçük yuvarlama farkı yüzünden gereksiz durak olmasın
             break
-        window = [s for s in stations if pos + 15 < s["routeKm"] <= reach]
+        window = [s for s in stations if pos + 15 < s["routeKm"] <= reach
+                  and (s.get("reliability") or {}).get("pct", 100) >= 50]
         if not window:
             nxt = next((s for s in stations if s["routeKm"] > pos + 15), None)
             warnings.append(f"{round(pos)}. km'den sonra menzil içinde hızlı şarj istasyonu bulunamadı"
@@ -506,7 +532,7 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
         stops.append({
             "id": best["id"], "name": best["name"], "operator": best["operator"], "address": best["address"],
             "lat": best["lat"], "lng": best["lng"], "maxKw": best["maxKw"], "available": best.get("availableCount"),
-            "total": best.get("totalCount"), "green": bool(best.get("green")), "routeKm": best["routeKm"], "detourKm": best["detourKm"],
+            "total": best.get("totalCount"), "green": bool(best.get("green")), "reliability": best.get("reliability"), "routeKm": best["routeKm"], "detourKm": best["detourKm"],
             "arriveSoc": round(arrive), "departSoc": round(target), "chargeMin": mins,
             "kwh": round((target - arrive) * kwh_per_pct, 1)})
         pos, soc = best["routeKm"], target
@@ -542,6 +568,9 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
         "weather": None if temp is None else {"tempC": round(temp), "windKmh": wind},
         "elevation": {"upM": climb[2], "downM": climb[3]} if climb else None,
         "optimized": opt is not None,
+        # Ara duraklar rotadaki yerleriyle (uygulama Google Maps'e şarj duraklarıyla sıralı ekler)
+        "via": [{"lat": p[0], "lng": p[1], "routeKm": round(_project(pts_all, _cum(pts_all), (p[0], p[1]))[0], 1)}
+                for p in route.get("viaPts") or []],
         "assumptions": (f"Hava {round(temp)}°C" + (f", rüzgâr {wind} km/s" if wind and wind > 30 else "") if temp is not None
                         else ("Kış" if winter else "Yaz")) + f", otoyol, menzil yaklaşık {round(real_range)} km, rezerv %{reserve}"
                        + (f", yokuş {climb[2]} m, iniş {climb[3]} m" if climb else ""),
