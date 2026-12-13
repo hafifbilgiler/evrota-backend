@@ -46,6 +46,8 @@ GRID_AVAIL_TTL = int(os.getenv("GRID_AVAIL_TTL", "900"))       # yakın hücrele
 GRID_CONN_NEAR_M = int(os.getenv("GRID_CONN_NEAR_M", "5000"))  # bu yarıçapta soket/kW bilgisi yoksa bir kez alınır
 GRID_LOC_DAYS = int(os.getenv("GRID_LOC_DAYS", "30"))           # katalog (konum) ve soket bilgisi geçerlilik süresi (gün)
 GRID_AVAIL_NEAR_M = int(os.getenv("GRID_AVAIL_NEAR_M", "1500"))  # doluluğu canlı tutulan yarıçap (m)
+# EPDK resmi katalog (ücretsiz): doluysa Google sadece yakın istasyonların canlı doluluğu için kullanılır
+EPDK_CATALOG = os.getenv("EPDK_CATALOG", "true").lower() == "true"
 # Slack: yorum bildirimleri ve (sonraki sürümde) canlı destek yönlendirmeleri. Boşsa Slack'e gönderilmez.
 SLACK_SUPPORT_WEBHOOK = os.getenv("SLACK_SUPPORT_WEBHOOK", "")
 # Slack iki yönlü destek (Socket Mode): kayıt bot olarak yazılır, konu içinden cevap kullanıcıya gider

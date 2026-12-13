@@ -30,6 +30,7 @@ EVrota backend
   GET/POST /me/premium              Premium durumu · Google Play satın almasını doğrula
   GET/PUT /me/alerts                Premium: favori istasyon ve fiyat alarmları
   GET /campaign · GET /me/campaign · PUT /me/campaign/address   lansman kupa kampanyası
+  İstasyon kataloğu: Google + EPDK (Şarj@TR) resmi verisi; "green": yeşil enerji, "source": "epdk" (anlık doluluk yok)
   GET /shop                         mağaza (ConfigMap; kapalıyken "Yakında", açılınca Shopier ürün linkleri)
 """
 import asyncio
@@ -47,13 +48,13 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from . import agent, auth, cache, campaign, config, db, google_auth, grid, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, slackbot, watch
+from . import agent, auth, cache, campaign, config, db, epdk, google_auth, grid, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, slackbot, watch
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.25.0"
+VERSION = "0.26.0"
 
 
 @asynccontextmanager
@@ -64,9 +65,11 @@ async def lifespan(_: FastAPI):
     await db.connect()
     watcher = asyncio.create_task(watch.loop())   # "boşalınca haber ver" kontrolü
     slack_task = asyncio.create_task(slackbot.loop())   # Slack'ten destek cevabı (ayarlıysa)
+    epdk_task = asyncio.create_task(epdk.loop())         # EPDK resmi istasyon kataloğu (gecede bir)
     yield
     watcher.cancel()
     slack_task.cancel()
+    epdk_task.cancel()
     await db.close()
     await cache.close()
 
@@ -869,6 +872,8 @@ class WatchIn(BaseModel):
 async def watch_station(station_id: str, body: WatchIn, owner: str = Depends(auth.require_owner)):
     if not _ID_RE.match(station_id):
         raise HTTPException(400, "Geçersiz istasyon")
+    if station_id.startswith("epdk-"):
+        raise HTTPException(400, "Bu istasyonun anlık doluluk bilgisi yok, boşalınca haber veremiyoruz")
     await _need_db()
     if not push.enabled():
         raise HTTPException(503, "Bildirimler şu an kullanılamıyor")

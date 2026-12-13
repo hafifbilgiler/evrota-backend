@@ -68,7 +68,7 @@ async def check_stations() -> None:
             continue
         for s in stations[:MAX_STATIONS]:
             sid = s.get("id")
-            if not sid:
+            if not sid or sid.startswith("epdk-"):   # EPDK istasyonunda anlık doluluk yok
                 continue
             now = await _station_now(sid)
             if not now:

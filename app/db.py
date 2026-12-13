@@ -134,6 +134,23 @@ CREATE INDEX IF NOT EXISTS support_tickets_owner ON support_tickets (owner, crea
 CREATE INDEX IF NOT EXISTS support_tickets_status ON support_tickets (status, created_at);
 ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS slack_ts TEXT;
 CREATE INDEX IF NOT EXISTS support_tickets_slack ON support_tickets (slack_ts);
+-- EPDK (Şarj@TR) resmi istasyon kataloğu: her gece yenilenir; aynı işletmecinin aynı noktadaki üniteleri tek saha.
+CREATE TABLE IF NOT EXISTS epdk_sites (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    operator    TEXT NOT NULL,
+    title       TEXT NOT NULL DEFAULT '',
+    address     TEXT NOT NULL DEFAULT '',
+    lat         DOUBLE PRECISION NOT NULL,
+    lng         DOUBLE PRECISION NOT NULL,
+    connectors  JSONB NOT NULL DEFAULT '[]',
+    total       INTEGER NOT NULL DEFAULT 0,
+    max_kw      INTEGER NOT NULL DEFAULT 0,
+    green       BOOLEAN NOT NULL DEFAULT false,
+    units       INTEGER NOT NULL DEFAULT 1,
+    seen_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS epdk_sites_latlng ON epdk_sites (lat, lng);
 """
 
 

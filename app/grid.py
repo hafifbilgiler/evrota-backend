@@ -24,7 +24,7 @@ from typing import Optional
 
 import httpx
 
-from . import cache, config, db, occupancy, places
+from . import cache, config, db, epdk, occupancy, places
 
 log = logging.getLogger("evrota.grid")
 
@@ -203,9 +203,18 @@ async def stations_in_circle(lat: float, lng: float, radius: int, operator: Opti
     # ızgara taraması geri kalanını tamamlar.
     seed = f"gseed:{cell_of(0, lat, lng)}:{min(30, radius // 5000 * 5)}"
 
+    # EPDK kataloğu doluysa: konum ve soket bilgisi oradan gelir, Google sadece yakındaki canlı doluluk için sorulur
+    epdk_on = await epdk.ready()
+
+    def needed(key: str) -> bool:
+        if not epdk_on:
+            return True
+        clat, clng, _ = center_radius(key)
+        return places.distance_m(lat, lng, clat, clng) <= config.GRID_AVAIL_NEAR_M
+
     async def work():
         nonlocal complete
-        if not await cache.exists(seed) and await _spend():
+        if not epdk_on and not await cache.exists(seed) and await _spend():
             quick = await places.search_stations(lat, lng, radius, catalog=True)   # ucuz kademe
             if quick is not None:
                 for _ in range(max(0, quick.get("calls", 1) - 1)):
@@ -214,6 +223,8 @@ async def stations_in_circle(lat: float, lng: float, radius: int, operator: Opti
                 await cache.set_json(seed, 1, LOC_TTL)
         async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=4.0)) as client:
             for key in keys:
+                if not needed(key):
+                    continue
                 clat, clng, _ = center_radius(key)
                 dist = places.distance_m(lat, lng, clat, clng)
                 ok = await crawl(key, client, budget, refresh_avail=dist <= config.GRID_AVAIL_NEAR_M,
@@ -229,11 +240,17 @@ async def stations_in_circle(lat: float, lng: float, radius: int, operator: Opti
     except asyncio.TimeoutError:
         complete = False
         for key in keys:
+            if not needed(key):
+                continue
             clat, clng, _ = center_radius(key)
             enqueue(key, places.distance_m(lat, lng, clat, clng) <= config.GRID_SPLIT_NEAR_M)
     dlat = radius / 111320.0
     dlng = radius / (111320.0 * max(0.2, math.cos(math.radians(lat))))
     rows = await db.stations_in_box(lat - dlat, lat + dlat, lng - dlng, lng + dlng)
+    try:
+        rows = epdk.merge(rows, await epdk.sites_in_box(lat - dlat, lat + dlat, lng - dlng, lng + dlng))
+    except Exception as e:
+        log.warning("EPDK birleştirme: %s", e)
     out = []
     for s in rows:
         s["distance"] = places.distance_m(lat, lng, s["lat"], s["lng"])

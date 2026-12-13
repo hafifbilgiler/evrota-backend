@@ -22,7 +22,7 @@ from typing import Optional
 
 import httpx
 
-from . import cache, config, news, occupancy, places
+from . import cache, config, epdk, news, occupancy, places
 
 log = logging.getLogger("evrota.route")
 TR = timezone(timedelta(hours=3))
@@ -142,6 +142,36 @@ async def _stations_along(client, pts: list, cum: list, min_kw: int) -> list:
         rkm, off = _project(pts, cum, (st["lat"], st["lng"]))
         if off <= 3.0:
             out.append({**st, "routeKm": round(rkm, 1), "detourKm": round(off, 1)})
+    out.sort(key=lambda s: s["routeKm"])
+    return out
+
+
+async def _with_epdk(stations: list, polyline: str, min_kw: int) -> list:
+    """Rotanın 3 km yakınındaki EPDK hızlı şarj sahalarını adaylara ekler (Google'ın bulmadıkları).
+    Önce rota çevresindeki ~5 km'lik kareler işaretlenir, sadece o karelerdeki sahalar rotaya izdüşürülür."""
+    pts = decode_polyline(polyline)
+    cum = _cum(pts)
+    cells = set()
+    for la, ln in pts[::max(1, len(pts) // 3000)]:
+        cells.add((int(la / 0.05), int(ln / 0.05)))
+    lats = [p[0] for p in pts]; lngs = [p[1] for p in pts]
+    sites = await epdk.sites_in_box(min(lats) - 0.05, max(lats) + 0.05, min(lngs) - 0.05, max(lngs) + 0.05,
+                                    min_kw=max(min_kw, 40))
+    near = []
+    for s in sites:
+        c = (int(s["lat"] / 0.05), int(s["lng"] / 0.05))
+        if any((c[0] + dx, c[1] + dy) in cells for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+            near.append(s)
+    google = [dict(x) for x in stations]
+    merged = epdk.merge(google, near)
+    known = {x["id"] for x in google}
+    out = google
+    for s in merged:
+        if s["id"] in known:
+            continue
+        rkm, off = _project(pts, cum, (s["lat"], s["lng"]))
+        if off <= 3.0:
+            out.append({**s, "distance": 0, "routeKm": round(rkm, 1), "detourKm": round(off, 1)})
     out.sort(key=lambda s: s["routeKm"])
     return out
 
@@ -397,6 +427,11 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
         async with httpx.AsyncClient(timeout=httpx.Timeout(25.0, connect=5.0)) as client:
             stations = await _stations_along(client, pts, cum, min_kw) if route["distanceKm"] > 60 else []
         await cache.set_json(skey, stations, 24 * 3600)
+    if route["distanceKm"] > 60:
+        try:
+            stations = await _with_epdk(stations, route["polyline"], min_kw)
+        except Exception as e:
+            log.warning("Rota EPDK istasyonları eklenemedi: %s", e)
     winter = _winter()
     # Gerçek hava: başlangıç ve varış noktalarının ortalaması (alınamazsa mevsime göre)
     pts_all = decode_polyline(route["polyline"])
@@ -438,7 +473,7 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
             stops.append({
                 "id": st["id"], "name": st["name"], "operator": st["operator"], "address": st["address"],
                 "lat": st["lat"], "lng": st["lng"], "maxKw": st["maxKw"], "available": st.get("availableCount"),
-                "total": st.get("totalCount"), "routeKm": st["routeKm"], "detourKm": st["detourKm"],
+                "total": st.get("totalCount"), "green": bool(st.get("green")), "routeKm": st["routeKm"], "detourKm": st["detourKm"],
                 "arriveSoc": round(arr), "departSoc": round(dep), "chargeMin": _charge_minutes(v, st["maxKw"], arr, dep),
                 "kwh": round((dep - arr) * kwh_per_pct, 1)})
             pos, soc = st["routeKm"], dep
@@ -471,7 +506,7 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
         stops.append({
             "id": best["id"], "name": best["name"], "operator": best["operator"], "address": best["address"],
             "lat": best["lat"], "lng": best["lng"], "maxKw": best["maxKw"], "available": best.get("availableCount"),
-            "total": best.get("totalCount"), "routeKm": best["routeKm"], "detourKm": best["detourKm"],
+            "total": best.get("totalCount"), "green": bool(best.get("green")), "routeKm": best["routeKm"], "detourKm": best["detourKm"],
             "arriveSoc": round(arrive), "departSoc": round(target), "chargeMin": mins,
             "kwh": round((target - arrive) * kwh_per_pct, 1)})
         pos, soc = best["routeKm"], target
