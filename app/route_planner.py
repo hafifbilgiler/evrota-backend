@@ -528,7 +528,8 @@ async def _nearby_poi(lat: float, lng: float, kind: str) -> Optional[dict]:
     hit = await cache.get_json(ck)
     if hit is not None:
         return hit or None
-    if await cache.incr(f"poicap:{time.strftime('%Y%m%d', time.gmtime())}", 90000) > 300:
+    # Katalogla aynı ücretsiz kotayı (ayda 5.000) paylaşır: katalog 130 + mola yeri 30 = günde 160, ayda 4.800
+    if await cache.incr(f"poicap:{time.strftime('%Y%m%d', time.gmtime())}", 90000) > 30:
         return None
     body = {"includedTypes": [typ], "maxResultCount": 1, "rankPreference": "DISTANCE", "languageCode": "tr",
             "locationRestriction": {"circle": {"center": {"latitude": lat, "longitude": lng}, "radius": 800.0}}}
@@ -588,9 +589,18 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
     if stations is None:
         pts = decode_polyline(route["polyline"])
         cum = _cum(pts)
+        # Google'ın rota boyu araması (ücretli kademe, ayda 1.000 ücretsiz): günlük üst sınır aşılırsa
+        # sadece EPDK kataloğu kullanılır (aşağıda eklenir); boş sonuç kısa süre saklanır
+        day = time.strftime("%Y%m%d", time.gmtime())
+        allowed = False
+        if route["distanceKm"] > 60:
+            used = 0
+            for _ in range(max(1, math.ceil((cum[-1] - 20) / 220))):      # her ~220 km bir Google çağrısı
+                used = await cache.incr(f"rscap:{day}", 90000)
+            allowed = used <= config.ROUTE_SEARCH_DAILY
         async with httpx.AsyncClient(timeout=httpx.Timeout(25.0, connect=5.0)) as client:
-            stations = await _stations_along(client, pts, cum, min_kw) if route["distanceKm"] > 60 else []
-        await cache.set_json(skey, stations, 24 * 3600)
+            stations = await _stations_along(client, pts, cum, min_kw) if allowed else []
+        await cache.set_json(skey, stations, 24 * 3600 if allowed or route["distanceKm"] <= 60 else 3600)
     if route["distanceKm"] > 60:
         try:
             stations = await _with_epdk(stations, route["polyline"], min_kw)

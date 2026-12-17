@@ -6,8 +6,8 @@ REDIS_URL = os.getenv("REDIS_URL", "redis://evrota-redis:6379/0")
 
 STATIONS_CACHE_TTL = int(os.getenv("STATIONS_CACHE_TTL", "180"))       # doluluk verisi: 3 dk
 STATIONS_STALE_TTL = int(os.getenv("STATIONS_STALE_TTL", "86400"))     # Google'a ulaşılamazsa son sonuç
-DAILY_PLACES_CAP = int(os.getenv("DAILY_PLACES_CAP", "160"))           # günlük ucuz katalog çağrısı üst sınırı (ayda 5.000 ücretsiz)
-DAILY_LIVE_CAP = int(os.getenv("DAILY_LIVE_CAP", "40"))                 # günlük soket/doluluk çağrısı üst sınırı (ayda 1.000 ücretsiz)
+DAILY_PLACES_CAP = int(os.getenv("DAILY_PLACES_CAP", "130"))           # günlük ucuz katalog çağrısı üst sınırı (ayda 5.000 ücretsiz)
+DAILY_LIVE_CAP = int(os.getenv("DAILY_LIVE_CAP", "30"))                 # günlük soket/doluluk çağrısı üst sınırı (ayda 1.000 ücretsiz)
 
 REPORT_TTL = int(os.getenv("REPORT_TTL", "21600"))                     # istasyon bildirimleri 6 saat geçerli
 REPORTS_PER_DEVICE_HOUR = int(os.getenv("REPORTS_PER_DEVICE_HOUR", "20"))
@@ -102,7 +102,8 @@ FIREBASE_SA_FILE = os.getenv("FIREBASE_SA_FILE", "/secrets/firebase/sa.json")
 WATCH_TTL = int(os.getenv("WATCH_TTL", "7200"))                    # takip 2 saat geçerli
 WATCH_INTERVAL = int(os.getenv("WATCH_INTERVAL", "180"))           # 3 dakikada bir kontrol
 WATCH_MAX_PER_OWNER = int(os.getenv("WATCH_MAX_PER_OWNER", "3"))
-WATCH_CHECKS_DAILY = int(os.getenv("WATCH_CHECKS_DAILY", "800"))   # günlük Google detay sorgusu üst sınırı
+WATCH_CHECKS_DAILY = int(os.getenv("WATCH_CHECKS_DAILY", "30"))    # günlük Google detay sorgusu üst sınırı (ayda 1.000 ücretsiz)
+ROUTE_SEARCH_DAILY = int(os.getenv("ROUTE_SEARCH_DAILY", "30"))    # günlük Google rota boyu istasyon araması (ayda 1.000 ücretsiz)
 # Premium (Google Play aboneliği) — satın alma sunucuda Play Developer API ile doğrulanır
 PLAY_PACKAGE = os.getenv("PLAY_PACKAGE", "com.evrota.app")
 PREMIUM_PRODUCT = os.getenv("PREMIUM_PRODUCT", "evrota_premium")
