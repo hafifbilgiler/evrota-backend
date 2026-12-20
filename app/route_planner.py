@@ -736,6 +736,7 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
         dwell = max([w["dwell"] for b, w in enumerate(windows) if taken & (1 << b)] or [0])
         stay = max(s["chargeMin"], dwell) + STOP_OVERHEAD_MIN
         s["arriveAt"], s["departAt"] = _clock(depart, t_arr), _clock(depart, t_arr + stay)
+        s["_arrDt"] = depart + timedelta(minutes=t_arr)
         if taken:
             s["breaks"] = [{"kind": w["kind"], "label": w["label"], "time": w["clock"]}
                            for b, w in enumerate(windows) if taken & (1 << b)]
@@ -755,11 +756,18 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
         km = max(0, min(total, (w["t0"] - before) / max(1.0, dur) * total))
         break_notes.append(f"{w['label']} ({w['clock']}) bir şarj durağına denk gelmedi; o saatte yolun yaklaşık "
                            f"{round(km)}. km'sinde olacaksın, oralarda {int(w['dwell'])} dakikalık bir mola ver.")
-    # Doluluk geçmişi (varsa): durak saatinde genelde ne kadar boş
+    # Doluluk geçmişi (varsa): duraktaki VARIŞ saatinde (gün ve saat) genelde ne kadar boş
     for s in stops:
+        arr = s.pop("_arrDt", None)
         pat = await occupancy.pattern(s["id"])
-        if pat and pat.get("enough"):
-            s["usuallyFree"] = pat.get("now")
+        if pat and pat.get("enough") and arr is not None:
+            day = pat["grid"][arr.weekday()]
+            v = day[arr.hour]
+            if v is None:            # o saatte örnek yoksa komşu saatlere bak
+                near = [day[h] for h in (arr.hour - 1, arr.hour + 1) if 0 <= h < 24 and day[h] is not None]
+                v = round(sum(near) / len(near), 2) if near else None
+            if v is not None:
+                s["usuallyFree"] = v
     op_prices, price = _prices()
     cost_total, priced = 0.0, True
     for s in stops:

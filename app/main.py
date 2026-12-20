@@ -50,13 +50,13 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from . import agent, auth, cache, campaign, config, db, epdk, google_auth, grid, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, slackbot, watch
+from . import agent, auth, cache, campaign, config, crowd, db, epdk, google_auth, grid, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, slackbot, watch
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.28.3"
+VERSION = "0.29.0"
 
 
 @asynccontextmanager
@@ -129,6 +129,7 @@ async def auth_google(body: GoogleIn, device: str = Depends(auth.require_device)
     g = await google_auth.verify(body.idToken)
     user = await db.upsert_user(g)
     moved = await db.migrate_device_to_user(device, user["id"])
+    await crowd.merge(device, f"u:{user['id']}")          # doluluk bildirimi sayaçları hesaba geçer
     refresh = await db.new_refresh(user["id"], device)
     return {**auth.issue_token(device, user["id"]), "refreshToken": refresh, "user": user, "moved": moved}
 
@@ -162,6 +163,7 @@ async def delete_account(uid: str = Depends(auth.require_user)):
         raise HTTPException(503, "Şu an kullanılamıyor")
     await db.delete_user(uid)
     await campaign.forget(f"u:{uid}")
+    await crowd.forget(f"u:{uid}")
     return {"ok": True}
 
 
@@ -276,6 +278,7 @@ async def _attach_counts(payload: dict, lat: float, lng: float, radius: int, ope
 async def _attach_reports(stations: list) -> None:
     """Her istasyona son kullanıcı bildirimlerinin özetini ve kullanıcı puanını ekler (Redis'e tek seferde)."""
     await _report_summaries(stations)
+    await crowd.attach(stations)              # "12 dk önce bir sürücü bildirdi: 2 boş"
     await reliability.attach(stations)        # "yüzde 92 çalışır" (yeterli veri varsa)
     if stations and db.ready():
         try:
@@ -292,13 +295,15 @@ async def operators(_: str = Depends(auth.require_device)):
 
 
 @app.get("/stations")
-async def stations(lat: float, lng: float, radius: int = 5000, operator: Optional[str] = None, fast: int = 0,
-                   _: str = Depends(auth.require_device)):
+async def stations(request: Request, lat: float, lng: float, radius: int = 5000, operator: Optional[str] = None,
+                   fast: int = 0, _: str = Depends(auth.require_device)):
     if not (-90 <= lat <= 90 and -180 <= lng <= 180):
         raise HTTPException(400, "Geçersiz konum")
     if operator and operator not in places.OPERATOR_NAMES:
         raise HTTPException(400, "Geçersiz operatör")
-    return await _stations_payload(lat, lng, radius, operator, fast=bool(fast))
+    payload = await _stations_payload(lat, lng, radius, operator, fast=bool(fast))
+    await crowd.mark_seen(payload.get("stations") or [], auth.owner_of(request))
+    return payload
 
 
 async def _stations_payload(lat: float, lng: float, radius: int, operator: Optional[str], fast: bool = False) -> dict:
@@ -468,6 +473,36 @@ async def add_report(station_id: str, body: ReportIn, device: str = Depends(auth
     await r.expire(f"rep:{station_id}", config.REPORT_TTL)
     await reliability.add_report(station_id, body.type)      # 30 günlük güvenilirlik puanı
     return {"ok": True, "id": rid, "summary": await _report_summary(station_id)}
+
+
+class CrowdIn(BaseModel):
+    free: int = Field(ge=0, le=3)                 # boş soket sayısı; 3 = "3 ve üzeri"
+    queue: bool = False
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)      # bildirenin konumu (mesafe kontrolü)
+    lng: Optional[float] = Field(default=None, ge=-180, le=180)
+
+
+@app.post("/stations/{station_id}/live")
+async def crowd_report(station_id: str, body: CrowdIn, request: Request, device: str = Depends(auth.require_device)):
+    """Sürücü doluluk bildirimi: istasyondaki kullanıcı boş soket sayısını bildirir, 45 dk herkese görünür."""
+    if not _ID_RE.match(station_id):
+        raise HTTPException(400, "Geçersiz istasyon")
+    try:
+        res = await crowd.add(station_id, auth.owner_of(request), device, body.free, body.queue, body.lat, body.lng)
+    except crowd.TooFar:
+        raise HTTPException(422, "İstasyona yakın değilsin; bildirim istasyondayken yapılabilir")
+    except RuntimeError:
+        raise HTTPException(503, "Bildirim şu an kaydedilemiyor")
+    if res.get("limited"):
+        raise HTTPException(429, "Çok fazla bildirim, biraz sonra tekrar deneyin")
+    res["stats"] = await crowd.stats(auth.owner_of(request))
+    return res
+
+
+@app.get("/me/crowd")
+async def my_crowd(owner: str = Depends(auth.require_owner)):
+    """Doluluk bildirimlerim: kaç bildirim yaptım, kaç sürücü gördü."""
+    return await crowd.stats(owner)
 
 
 @app.get("/stations/{station_id}/reports")

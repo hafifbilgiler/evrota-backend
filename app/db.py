@@ -526,6 +526,19 @@ async def _upsert_catalog_rows(rows: list) -> None:
                                    maps_uri=COALESCE(EXCLUDED.maps_uri, stations.maps_uri), last_seen=now()""", rows)
 
 
+async def station_point(station_id: str) -> Optional[tuple]:
+    """İstasyonun konumu (katalog ya da EPDK); bilinmiyorsa None."""
+    if _pool is None:
+        return None
+    table = "epdk_sites" if station_id.startswith("epdk-") else "stations"
+    try:
+        async with _pool.acquire() as c:
+            r = await c.fetchrow(f"SELECT lat, lng FROM {table} WHERE id = $1", station_id)
+    except Exception:
+        return None
+    return (r["lat"], r["lng"]) if r else None
+
+
 async def stations_in_box(lat1: float, lat2: float, lng1: float, lng2: float) -> list:
     """Dikdörtgen içindeki katalog istasyonları (uygulamanın beklediği biçimde, mesafesiz)."""
     if _pool is None:

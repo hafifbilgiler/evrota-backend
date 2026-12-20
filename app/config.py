@@ -11,6 +11,8 @@ DAILY_LIVE_CAP = int(os.getenv("DAILY_LIVE_CAP", "30"))                 # günl�
 
 REPORT_TTL = int(os.getenv("REPORT_TTL", "21600"))                     # istasyon bildirimleri 6 saat geçerli
 REPORTS_PER_DEVICE_HOUR = int(os.getenv("REPORTS_PER_DEVICE_HOUR", "20"))
+CROWD_TTL = int(os.getenv("CROWD_TTL", "2700"))                 # sürücü doluluk bildirimi 45 dk geçerli
+CROWD_MAX_DIST_M = int(os.getenv("CROWD_MAX_DIST_M", "400"))    # bildiren istasyona en fazla bu kadar uzak olabilir
 
 DATA_DIR = os.getenv("DATA_DIR", os.path.join(os.path.dirname(os.path.dirname(__file__)), "data"))
 VEHICLES_FILE = os.getenv("VEHICLES_FILE", os.path.join(DATA_DIR, "vehicles.json"))

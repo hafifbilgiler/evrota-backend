@@ -24,7 +24,7 @@ from typing import Optional
 
 import httpx
 
-from . import cache, config, db, epdk, occupancy, places
+from . import cache, config, crowd, db, epdk, occupancy, places
 
 log = logging.getLogger("evrota.grid")
 
@@ -145,6 +145,15 @@ async def crawl(key: str, client: httpx.AsyncClient, budget: list, refresh_avail
     want_conn = (refresh_avail or need_conn) and (not done or (n > 0 and now - conn_t >= LOC_TTL))
     if done and not want_avail and not want_conn:
         return True
+    # Hücredeki her istasyon için taze sürücü bildirimi varsa doluluk Google'a sorulmaz (maliyet)
+    if done and want_avail and not want_conn:
+        try:
+            la1, la2, lo1, lo2 = bounds(key)
+            rows = await db.stations_in_box(la1, la2, lo1, lo2)
+            if rows and await crowd.all_fresh([s["id"] for s in rows]):
+                return True
+        except Exception:
+            pass
     if budget[0] <= 0:
         enqueue(key, split_ok)
         return False

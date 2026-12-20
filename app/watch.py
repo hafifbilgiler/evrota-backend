@@ -54,6 +54,34 @@ async def active_count(owner: str) -> int:
     return n
 
 
+async def notify_free(sid: str, n: int, exclude: str = "") -> int:
+    """Sürücü "N boş" bildirdi: istasyonu takip edenlere Google'a sormadan haber verilir (bildiren hariç)."""
+    r = cache.client()
+    if r is None or n <= 0 or not push.enabled() or not await db.ensure():
+        return 0
+    await r.zremrangebyscore(f"watch:{sid}", "-inf", time.time())
+    owners = [o for o in await r.zrange(f"watch:{sid}", 0, -1) if o != exclude]
+    if not owners:
+        return 0
+    meta = json.loads(await r.get(f"watch_meta:{sid}") or "{}")
+    name = meta.get("name") or "İstasyon"
+    what = "3 veya daha fazla soketin" if n >= 3 else f"{n} soketin"
+    tokens = await db.push_tokens_for(owners, "stationFree")
+    invalid = await push.send(tokens, f"{name}: boş soket var",
+                              f"Bir sürücü az önce {what} boş olduğunu bildirdi. Dokun, yol tarifini aç.",
+                              {"type": "station_free", "stationId": sid, "lat": meta.get("lat"), "lng": meta.get("lng")})
+    if invalid:
+        await db.delete_push_tokens(invalid)
+    log.info("Takip bildirimi (sürücü bildirimi): %s → %d kişi", sid, len(owners))
+    await r.zrem(f"watch:{sid}", *owners)
+    for o in owners:
+        await r.srem(f"watch_owner:{o}", sid)
+    if not await r.zcard(f"watch:{sid}"):
+        await r.delete(f"watch:{sid}", f"watch_meta:{sid}")
+        await r.srem("watch:stations", sid)
+    return len(owners)
+
+
 async def _check_once() -> None:
     r = cache.client()
     if r is None or not push.enabled() or not await db.ensure():
