@@ -18,6 +18,7 @@ import asyncio
 import json
 import logging
 import math
+import re
 import time
 from typing import Awaitable, Callable, Optional
 
@@ -46,7 +47,11 @@ Kurallar:
 - İstasyon önerdiğinde uygulama, cevabının altında o istasyonları "Yol tarifi" ve "Haritada gör" düğmeli
   kartlar olarak OTOMATİK gösterir. Bu yüzden "link veremiyorum" deme; "aşağıdaki karta dokunarak yol
   tarifini başlatabilirsin" de. Uygulamada olmayan ekranlardan veya düğmelerden bahsetme.
-- İstasyon adını yazarken firma adını ve mesafeyi de yaz (ör. "Eşarj · 350 m, 2 boş soket").
+- İstasyon adını yazarken firma adını ve mesafeyi de yaz (ör. "Eşarj, 350 m, 2 boş soket, 180 kW").
+- En fazla 3 istasyon öner (uygulama da 3 kart gösterir); aralarında en uygununu söyle.
+- Doluluk: bos_soket boş (null) ise o an bilinmiyor demektir, "boş" DEME. bos_soket varsa bilgi_dk_once kaç dakika
+  önceki bilgi olduğunu söyler; 15 dakikadan eskiyse bunu belirt ("40 dk önce 2 boştu").
+- Biçim: maddeleri "- " ile başlat; yıldız, "·", ok işareti ve emoji kullanma. Ondalıkları virgülle yaz (1,1 km).
 - Namaz vakti sorulursa namaz_vakitleri kullan (konumdan hesaplanır); vakit uydurma.
 - Kullanıcı "eve git", "işe götür" gibi kayıtlı yerine gitmek isterse kayitli_yere_git kullan; uygulama Google Maps
   yol tarifini kendisi açar. Şarj duraklı yolculuk isterse (ör. "eve şarj duraklı rota", "Antalya'ya rota çiz")
@@ -114,6 +119,17 @@ TOOLS = [{"functionDeclarations": [
          "kwh_fiyat_tl": {"type": "number", "description": "Bilinmiyorsa boş bırak; DC ortalama kullanılır"}},
          "required": ["mesafe_km"]}},
 ]}]
+
+
+AVAIL_FRESH_S = 3 * 3600
+
+
+def _clean(text: str) -> str:
+    """Uygulama düz metin gösterir: yıldızlı madde ve kalın işaretleri, "·" ve ok işaretleri temizlenir."""
+    t = re.sub(r"(?m)^(\s*)[*•]\s+", r"\1- ", text or "")
+    t = t.replace("**", "")
+    t = re.sub(r"\s*·\s*", ", ", t)
+    return re.sub(r"\s*→\s*", " - ", t).replace("≈", "yaklaşık ")
 
 
 def _v(x: dict) -> dict:
@@ -223,8 +239,16 @@ async def _run_tool(name: str, args: dict, ctx: dict, stations_fn) -> dict:
             payload = await stations_fn(ctx["lat"], ctx["lng"], r * 1000, op)
         except Exception:
             return {"hata": "İstasyon bilgisi şu an alınamıyor"}
-        out = []
+        out, unknown = [], 0
+        now = time.time()
         for s in payload["stations"]:
+            # Doluluk 3 saatten eskiyse "şu an boş" sayılmaz (uygulamadaki istasyon kartıyla aynı kural)
+            upd = s.get("updated")
+            fresh = s.get("availableCount") is not None and upd is not None and now - float(upd) <= AVAIL_FRESH_S
+            if not fresh:
+                s = {**s, "availableCount": None}
+            if (s.get("maxKw") or 0) >= int(args.get("min_kw") or 0) and not fresh:
+                unknown += 1
             if args.get("sadece_bos") and not (s.get("availableCount") or 0):
                 continue
             if (s.get("maxKw") or 0) < int(args.get("min_kw") or 0):
@@ -236,6 +260,7 @@ async def _run_tool(name: str, args: dict, ctx: dict, stations_fn) -> dict:
                 "maxKw": s.get("maxKw"), "address": s.get("address"), "mapsUri": s.get("mapsUri")}
             out.append({"ad": s["name"], "firma": s.get("operator"), "mesafe_m": s["distance"], "adres": s.get("address"),
                         "max_kw": s.get("maxKw"), "bos_soket": s.get("availableCount"), "toplam": s.get("totalCount"),
+                        "bilgi_dk_once": int((now - float(upd)) // 60) if fresh else None,
                         "soketler": [f'{c["type"]} {c["kw"]}kW x{c["count"]}' for c in s.get("connectors", [])][:4]})
         # Doluluk geçmişi: "bu saatte genelde ne kadar boş" (yeterli veri varsa)
         by_name = {s["name"]: s["id"] for s in payload["stations"]}
@@ -245,7 +270,11 @@ async def _run_tool(name: str, args: dict, ctx: dict, stations_fn) -> dict:
             if pat and pat.get("enough") and pat.get("now") is not None:
                 o["bu_saatte_genelde_bos_orani"] = pat["now"]
                 o["bugun_en_bos_saatler"] = pat["bestHours"]
-        return {"istasyonlar": out[:8], "toplam_bulunan": len(out), "yaricap_km": r}
+        res = {"istasyonlar": out[:8], "toplam_bulunan": len(out), "yaricap_km": r, "dolulugu_bilinmeyen": unknown}
+        if args.get("sadece_bos") and not out and unknown:
+            res["not"] = ("Yakında güncel doluluk bilgisi olan boş istasyon yok; bu dolu oldukları anlamına gelmez. "
+                          "sadece_bos olmadan tekrar ara ve en yakınları doluluğu bilinmiyor diyerek öner.")
+        return res
     if name == "arac_ara":
         res = cat
         t = (args.get("metin") or "").lower().strip()
@@ -556,6 +585,7 @@ async def chat(device: str, messages: list, ctx: dict,
             except Exception as e:
                 log.exception("Asistan %s hatası: %s", name, e)
                 continue
+            text = _clean(text)
             return {"reply": text or "Bunu yanıtlayamadım, farklı sorar mısın?", "available": True,
                     "provider": name, "tools": used_tools, "places": _places_for(text, ctx),
                     "actions": ctx.get("_actions", []), "remaining": max(0, limit - used)}
