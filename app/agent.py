@@ -540,9 +540,16 @@ async def chat(device: str, messages: list, ctx: dict,
             used_tools: list = []
             t0 = time.monotonic()
             try:
-                text = await fn(client, system, history, ctx, stations_fn, used_tools)
+                # Toplam süre sınırı: arka arkaya veri sorgularıyla uygulamanın bekleme süresi aşılmasın
+                text = await asyncio.wait_for(fn(client, system, history, ctx, stations_fn, used_tools),
+                                              config.AGENT_TOTAL_TIMEOUT)
                 log.info("Asistan %s (%s): %.1f sn, araçlar: %s", name, config.AGENT_GEMINI_MODEL,
                          time.monotonic() - t0, ",".join(used_tools) or "-")
+            except asyncio.TimeoutError:
+                log.warning("Asistan %s: %d sn içinde cevap yok (araçlar: %s)", name, config.AGENT_TOTAL_TIMEOUT,
+                            ",".join(used_tools) or "-")
+                return {"reply": "Cevap uzun sürdü, tekrar dener misin?", "available": True, "timeout": True,
+                        "remaining": max(0, limit - used)}
             except _ProviderDown as e:
                 log.warning("Asistan sağlayıcısı %s kullanılamadı: %s", name, e)
                 continue

@@ -93,6 +93,7 @@ PROFILE_ANALYSIS_DAILY = int(os.getenv("PROFILE_ANALYSIS_DAILY", "3"))   # cihaz
 
 # AI asistan (POST /agent/chat)
 AGENT_DAILY_LIMIT = int(os.getenv("AGENT_DAILY_LIMIT", "30"))     # cihaz başına günlük mesaj
+AGENT_TOTAL_TIMEOUT = int(os.getenv("AGENT_TOTAL_TIMEOUT", "42"))  # bir cevabın toplam süresi (uygulama 50 sn bekler)
 AGENT_MAX_CHARS = int(os.getenv("AGENT_MAX_CHARS", "800"))        # mesaj başına karakter
 # Asistan sağlayıcı sırası: ilk çalışan kullanılır, hata/kredi bitti olursa sıradakine geçer
 AGENT_PROVIDER = os.getenv("AGENT_PROVIDER", "gemini")   # "gemini" | "deepinfra" | yedekli: "gemini,deepinfra"

@@ -50,13 +50,13 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from . import agent, auth, cache, campaign, config, crowd, db, epdk, google_auth, grid, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, slackbot, watch
+from . import agent, auth, cache, campaign, config, crowd, db, epdk, google_auth, grid, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, slackbot, usage, watch
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.29.0"
+VERSION = "0.30.0"
 
 
 @asynccontextmanager
@@ -473,6 +473,18 @@ async def add_report(station_id: str, body: ReportIn, device: str = Depends(auth
     await r.expire(f"rep:{station_id}", config.REPORT_TTL)
     await reliability.add_report(station_id, body.type)      # 30 günlük güvenilirlik puanı
     return {"ok": True, "id": rid, "summary": await _report_summary(station_id)}
+
+
+class UsageIn(BaseModel):
+    events: dict[str, int] = Field(default_factory=dict, max_length=40)
+
+
+@app.post("/usage")
+async def usage_add(body: UsageIn, device: str = Depends(auth.require_device)):
+    """Anonim kullanım sayımı: sadece olay adı ve sayısı toplanır, kimin gönderdiği kaydedilmez."""
+    if await cache.incr(f"usel:{device}:{int(time.time() // 3600)}", 3700) > 30:     # saatlik gönderim sınırı
+        raise HTTPException(429, "Çok fazla istek")
+    return {"ok": True, "n": await usage.add(body.events)}
 
 
 class CrowdIn(BaseModel):
