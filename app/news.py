@@ -40,6 +40,14 @@ _EV_WORDS = re.compile(
     r"kWh|menzil|zes|eşarj|esarj|trugo|voltrun|sharz|ionity|supercharger", re.I)
 
 
+# Çekiliş, hediye kampanyası ve telefon haberleri: içinde "Togg" ya da "şarj" geçse de EV haberi değildir
+_JUNK = re.compile(r"çekiliş|cekilis|piyango|kazanma fırsatı|nasıl kazanılır|iphone|akıllı telefon|galaxy s\d|powerbank|\bloto\b", re.I)
+
+
+def _junk(title: str) -> bool:
+    return bool(_JUNK.search((title or "").replace("İ", "i").replace("I", "ı").lower()))
+
+
 def _id(url: str) -> str:
     return hashlib.sha1(url.encode("utf-8")).hexdigest()[:16]
 
@@ -140,7 +148,8 @@ kullanıcıları için bir uygulamanın haber akışını hazırlıyorsun.
 
 Her haber için şunu yap:
 - "ev": Haber elektrikli araçlar (BEV/PHEV), şarj ağları, EV fiyatları, EV teşvik/vergi düzenlemeleri
-  veya batarya teknolojisiyle doğrudan ilgiliyse true, değilse false.
+  veya batarya teknolojisiyle doğrudan ilgiliyse true, değilse false. Araç çekilişi, hediye kampanyası,
+  telefon ve ev elektroniği haberleri false.
 - "baslik": Kısa, net Türkçe başlık (en fazla 90 karakter). Tıklama tuzağı yapma.
 - "ozet": Haberi KENDİ cümlelerinle 2-3 cümlede özetle (en fazla 350 karakter). Sadece verilen
   bilgiye dayan, bilgi uydurma, kaynağın cümlelerini kopyalama.
@@ -231,6 +240,8 @@ async def run_once() -> dict:
         verdicts = await _classify_with_gemini(batch)
         for j, it in enumerate(batch):
             await r.set(SEEN_KEY + it["id"], "1", ex=KEEP_SECONDS)
+            if _junk(it["title"]):
+                continue
             v = None
             if verdicts:
                 v = next((x for x in verdicts if isinstance(x, dict) and x.get("i") == j), None)
@@ -332,7 +343,8 @@ async def latest(limit: int = 50, category: Optional[str] = None, before: Option
     if r is None:
         return []
     max_score = before - 1 if before else "+inf"
-    ids = await r.zrevrangebyscore(NEWS_KEY, max_score, "-inf", start=0, num=limit * 2)
+    ids = await r.zrevrangebyscore(NEWS_KEY, max_score, "-inf", start=0,
+                                   num=1000 if category else limit * 2)     # kategoride eski haberler de taransın
     out = []
     for nid in ids:
         raw = await r.get(NEWS_ITEM + nid)
@@ -340,6 +352,8 @@ async def latest(limit: int = 50, category: Optional[str] = None, before: Option
             continue
         item = json.loads(raw)
         if category and item.get("category") != category:
+            continue
+        if _junk(item.get("title", "")):
             continue
         out.append(item)
         if len(out) >= limit:

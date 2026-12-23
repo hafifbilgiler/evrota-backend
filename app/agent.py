@@ -257,7 +257,8 @@ async def _run_tool(name: str, args: dict, ctx: dict, stations_fn) -> dict:
             ctx.setdefault("_places", {})[s["id"]] = {
                 "id": s["id"], "name": s["name"], "operator": s.get("operator"), "lat": s["lat"], "lng": s["lng"],
                 "distance": s["distance"], "available": s.get("availableCount"), "total": s.get("totalCount"),
-                "maxKw": s.get("maxKw"), "address": s.get("address"), "mapsUri": s.get("mapsUri")}
+                "maxKw": s.get("maxKw"), "address": s.get("address"), "mapsUri": s.get("mapsUri"),
+                "ageMin": int((now - float(upd)) // 60) if fresh else None}
             out.append({"ad": s["name"], "firma": s.get("operator"), "mesafe_m": s["distance"], "adres": s.get("address"),
                         "max_kw": s.get("maxKw"), "bos_soket": s.get("availableCount"), "toplam": s.get("totalCount"),
                         "bilgi_dk_once": int((now - float(upd)) // 60) if fresh else None,
