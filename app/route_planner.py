@@ -240,6 +240,8 @@ def _charge_minutes(v: dict, kw: int, from_pct: float, to_pct: float) -> int:
 
 
 STOP_OVERHEAD_MIN = 6        # park, bağlanma, ödeme
+SHORT_STOP_MIN = 12          # bundan kısa şarj için durmak sürücüye anlamsız gelir (seçimde ceza, süreye eklenmez)
+EXTRA_STOP_MIN = 3           # süreler yakınsa daha az duraklı plan seçilsin
 DETOUR_MIN_PER_KM = 3        # rotadan sapma (gidiş + dönüş, şehir içi hız)
 BUSY_PENALTY_MIN = 8         # anlık doluysa bekleme ihtimali
 
@@ -372,8 +374,9 @@ def _optimal(v: dict, stations: list, total: float, start_soc: float, reserve: f
     nodes = [{"routeKm": 0.0}] + cand + [{"routeKm": total}]
     n_end = len(nodes) - 1
     labels = [[] for _ in nodes]
-    # her düğüm: [(varış %, maliyet dk, önceki düğüm, önceki etiket, önceki çıkış %, mola maskesi, bu durakta verilen molalar)]
-    labels[0] = [(float(start_soc), 0.0, None, None, None, 0, 0)]
+    # her düğüm: [(varış %, maliyet dk, önceki düğüm, önceki etiket, önceki çıkış %, mola maskesi, bu durakta verilen molalar,
+    #              tercih cezası: kısa/fazla durak; süreye katılmaz, sadece planlar arası seçimde kullanılır)]
+    labels[0] = [(float(start_soc), 0.0, None, None, None, 0, 0, 0.0)]
 
     def stop_cost(j: int, arr: float, dep: float) -> float:
         s = nodes[j]
@@ -393,15 +396,15 @@ def _optimal(v: dict, stations: list, total: float, start_soc: float, reserve: f
         pruned = []
         per = 25 if len(groups) == 1 else 18
         for grp in groups.values():
-            grp.sort(key=lambda L: (-L[0], L[1]))
+            grp.sort(key=lambda L: (-L[0], L[1] + L[7]))
             kept, best_cost = [], float("inf")
             for L in grp:
-                if L[1] < best_cost - 1e-6:
-                    kept.append(L); best_cost = L[1]
+                if L[1] + L[7] < best_cost - 1e-6:
+                    kept.append(L); best_cost = L[1] + L[7]
             pruned += kept[:per]
         labels[j] = pruned
         kj = nodes[j]["routeKm"]
-        for li, (arr, cost, _, _, _, mask, _) in enumerate(labels[j]):
+        for li, (arr, cost, _, _, _, mask, _, pref) in enumerate(labels[j]):
             top = arr if j == 0 else max(arr, cap)
             bits = wins_at(drive_min(kj) + cost, mask) if (j and breaks) else 0
             dwell = dwell_of(bits)
@@ -414,7 +417,7 @@ def _optimal(v: dict, stations: list, total: float, start_soc: float, reserve: f
                 need = (final + 3 + e) if k == n_end else (reserve + e)
                 if j == 0:
                     if arr - e >= (final - 0.5 if k == n_end else reserve):
-                        labels[k].append((arr - e, cost, j, li, arr, mask, 0))
+                        labels[k].append((arr - e, cost, j, li, arr, mask, 0, pref))
                     continue
                 opts = {round(max(arr, need), 2)}
                 if k != n_end and cap > arr:
@@ -427,10 +430,11 @@ def _optimal(v: dict, stations: list, total: float, start_soc: float, reserve: f
                     if dep <= arr + 0.5:          # şarj etmeden durmak anlamsız
                         continue
                     base = stop_cost(j, arr, dep)
-                    labels[k].append((dep - e, cost + base, j, li, dep, mask, 0))
+                    short = max(0, SHORT_STOP_MIN - _charge_minutes(v, nodes[j]["maxKw"], arr, dep))
+                    labels[k].append((dep - e, cost + base, j, li, dep, mask, 0, pref + EXTRA_STOP_MIN + short))
                     if bits:
                         extra = max(0.0, dwell - _charge_minutes(v, nodes[j]["maxKw"], arr, dep))
-                        labels[k].append((dep - e, cost + base + extra, j, li, dep, mask | bits, bits))
+                        labels[k].append((dep - e, cost + base + extra, j, li, dep, mask | bits, bits, pref + EXTRA_STOP_MIN))
     if not labels[n_end]:
         return None
 
@@ -439,7 +443,7 @@ def _optimal(v: dict, stations: list, total: float, start_soc: float, reserve: f
         t_end = drive_min(total) + L[1]
         miss = sum(w["dwell"] + STOP_OVERHEAD_MIN for b, w in enumerate(breaks)
                    if not L[5] & (1 << b) and w["t0"] <= t_end - 10)
-        return L[1] + miss
+        return L[1] + L[7] + miss
 
     end = min(labels[n_end], key=final_cost)
     path, node, L = [], n_end, end
