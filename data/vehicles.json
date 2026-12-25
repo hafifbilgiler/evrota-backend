@@ -1,986 +1,125 @@
 {
- "version": 2,
- "updated": "2026-11-14",
- "vehicles": [
-  {
-   "id": "togg-t10x-v2-lr",
-   "brand": "Togg",
-   "model": "T10X V2 Uzun Menzil",
-   "body": "SUV",
-   "batteryKwh": 88.5,
-   "rangeWltp": 523,
-   "dcMaxKw": 150,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 28,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "togg-t10x-v1-sr",
-   "brand": "Togg",
-   "model": "T10X V1 Standart Menzil",
-   "body": "SUV",
-   "batteryKwh": 52.4,
-   "rangeWltp": 314,
-   "dcMaxKw": 150,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 28,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "togg-t10f-lr",
-   "brand": "Togg",
-   "model": "T10F Uzun Menzil",
-   "body": "Sedan",
-   "batteryKwh": 88.5,
-   "rangeWltp": 623,
-   "dcMaxKw": 180,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 28,
-   "isNew": true,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "tesla-my-rwd",
-   "brand": "Tesla",
-   "model": "Model Y Arkadan İtiş",
-   "body": "SUV",
-   "batteryKwh": 60.0,
-   "rangeWltp": 500,
-   "dcMaxKw": 175,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 25,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2",
-    "Tesla"
-   ]
-  },
-  {
-   "id": "tesla-my-lr",
-   "brand": "Tesla",
-   "model": "Model Y Long Range AWD",
-   "body": "SUV",
-   "batteryKwh": 78.0,
-   "rangeWltp": 586,
-   "dcMaxKw": 250,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 27,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2",
-    "Tesla"
-   ]
-  },
-  {
-   "id": "tesla-m3-rwd",
-   "brand": "Tesla",
-   "model": "Model 3 Arkadan İtiş",
-   "body": "Sedan",
-   "batteryKwh": 57.5,
-   "rangeWltp": 554,
-   "dcMaxKw": 170,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 25,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2",
-    "Tesla"
-   ]
-  },
-  {
-   "id": "tesla-m3-lr",
-   "brand": "Tesla",
-   "model": "Model 3 Long Range AWD",
-   "body": "Sedan",
-   "batteryKwh": 75.0,
-   "rangeWltp": 629,
-   "dcMaxKw": 250,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 27,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2",
-    "Tesla"
-   ]
-  },
-  {
-   "id": "byd-atto3",
-   "brand": "BYD",
-   "model": "Atto 3",
-   "body": "SUV",
-   "batteryKwh": 60.5,
-   "rangeWltp": 420,
-   "dcMaxKw": 88,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 44,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "byd-dolphin",
-   "brand": "BYD",
-   "model": "Dolphin",
-   "body": "Hatchback",
-   "batteryKwh": 60.4,
-   "rangeWltp": 427,
-   "dcMaxKw": 88,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 40,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "byd-seal",
-   "brand": "BYD",
-   "model": "Seal RWD",
-   "body": "Sedan",
-   "batteryKwh": 82.5,
-   "rangeWltp": 570,
-   "dcMaxKw": 150,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 37,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "byd-sealu",
-   "brand": "BYD",
-   "model": "Seal U",
-   "body": "SUV",
-   "batteryKwh": 87.0,
-   "rangeWltp": 500,
-   "dcMaxKw": 140,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 43,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "byd-sealion7",
-   "brand": "BYD",
-   "model": "Sealion 7",
-   "body": "SUV",
-   "batteryKwh": 82.5,
-   "rangeWltp": 502,
-   "dcMaxKw": 150,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 32,
-   "isNew": true,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "mg4-sr",
-   "brand": "MG",
-   "model": "MG4 Standart",
-   "body": "Hatchback",
-   "batteryKwh": 51.0,
-   "rangeWltp": 350,
-   "dcMaxKw": 117,
-   "acMaxKw": 6.6,
-   "dc10to80Min": 35,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "mg4-lr",
-   "brand": "MG",
-   "model": "MG4 Uzun Menzil",
-   "body": "Hatchback",
-   "batteryKwh": 64.0,
-   "rangeWltp": 435,
-   "dcMaxKw": 135,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 35,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "mg-zs-ev",
-   "brand": "MG",
-   "model": "ZS EV",
-   "body": "SUV",
-   "batteryKwh": 70.0,
-   "rangeWltp": 440,
-   "dcMaxKw": 92,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 42,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "hyundai-kona",
-   "brand": "Hyundai",
-   "model": "Kona Electric 65 kWh",
-   "body": "SUV",
-   "batteryKwh": 65.4,
-   "rangeWltp": 514,
-   "dcMaxKw": 102,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 41,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "hyundai-ioniq5",
-   "brand": "Hyundai",
-   "model": "IONIQ 5 84 kWh",
-   "body": "SUV",
-   "batteryKwh": 84.0,
-   "rangeWltp": 570,
-   "dcMaxKw": 235,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 18,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "kia-ev3",
-   "brand": "Kia",
-   "model": "EV3 Uzun Menzil",
-   "body": "SUV",
-   "batteryKwh": 81.4,
-   "rangeWltp": 605,
-   "dcMaxKw": 128,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 31,
-   "isNew": true,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "kia-ev6",
-   "brand": "Kia",
-   "model": "EV6 84 kWh",
-   "body": "Crossover",
-   "batteryKwh": 84.0,
-   "rangeWltp": 582,
-   "dcMaxKw": 258,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 18,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "renault-5",
-   "brand": "Renault",
-   "model": "5 E-Tech 52 kWh",
-   "body": "Hatchback",
-   "batteryKwh": 52.0,
-   "rangeWltp": 410,
-   "dcMaxKw": 100,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 30,
-   "isNew": true,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "renault-megane",
-   "brand": "Renault",
-   "model": "Megane E-Tech 60 kWh",
-   "body": "Crossover",
-   "batteryKwh": 60.0,
-   "rangeWltp": 450,
-   "dcMaxKw": 130,
-   "acMaxKw": 22.0,
-   "dc10to80Min": 32,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "vw-id3",
-   "brand": "Volkswagen",
-   "model": "ID.3 Pro",
-   "body": "Hatchback",
-   "batteryKwh": 59.0,
-   "rangeWltp": 434,
-   "dcMaxKw": 120,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 30,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "vw-id4",
-   "brand": "Volkswagen",
-   "model": "ID.4 Pro",
-   "body": "SUV",
-   "batteryKwh": 77.0,
-   "rangeWltp": 550,
-   "dcMaxKw": 135,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 28,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "cupra-born",
-   "brand": "Cupra",
-   "model": "Born 59 kWh",
-   "body": "Hatchback",
-   "batteryKwh": 59.0,
-   "rangeWltp": 425,
-   "dcMaxKw": 120,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 30,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "skoda-enyaq",
-   "brand": "Skoda",
-   "model": "Enyaq 85",
-   "body": "SUV",
-   "batteryKwh": 77.0,
-   "rangeWltp": 570,
-   "dcMaxKw": 135,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 28,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "bmw-ix1",
-   "brand": "BMW",
-   "model": "iX1 eDrive20",
-   "body": "SUV",
-   "batteryKwh": 64.7,
-   "rangeWltp": 475,
-   "dcMaxKw": 130,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 29,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "bmw-i4",
-   "brand": "BMW",
-   "model": "i4 eDrive40",
-   "body": "Sedan",
-   "batteryKwh": 81.3,
-   "rangeWltp": 590,
-   "dcMaxKw": 205,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 31,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "mercedes-eqa",
-   "brand": "Mercedes-Benz",
-   "model": "EQA 250+",
-   "body": "SUV",
-   "batteryKwh": 70.5,
-   "rangeWltp": 528,
-   "dcMaxKw": 100,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 35,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "volvo-ex30",
-   "brand": "Volvo",
-   "model": "EX30 Uzun Menzil",
-   "body": "SUV",
-   "batteryKwh": 64.0,
-   "rangeWltp": 476,
-   "dcMaxKw": 153,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 27,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "peugeot-e2008",
-   "brand": "Peugeot",
-   "model": "e-2008 54 kWh",
-   "body": "SUV",
-   "batteryKwh": 51.0,
-   "rangeWltp": 406,
-   "dcMaxKw": 100,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 30,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "opel-corsa",
-   "brand": "Opel",
-   "model": "Corsa Electric",
-   "body": "Hatchback",
-   "batteryKwh": 51.0,
-   "rangeWltp": 402,
-   "dcMaxKw": 100,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 30,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "fiat-600e",
-   "brand": "Fiat",
-   "model": "600e",
-   "body": "SUV",
-   "batteryKwh": 51.0,
-   "rangeWltp": 409,
-   "dcMaxKw": 100,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 30,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "citroen-ec4",
-   "brand": "Citroën",
-   "model": "ë-C4 54 kWh",
-   "body": "Hatchback",
-   "batteryKwh": 51.0,
-   "rangeWltp": 420,
-   "dcMaxKw": 100,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 30,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "smart-1",
-   "brand": "smart",
-   "model": "#1 Pro+",
-   "body": "SUV",
-   "batteryKwh": 62.0,
-   "rangeWltp": 420,
-   "dcMaxKw": 150,
-   "acMaxKw": 22.0,
-   "dc10to80Min": 30,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "leapmotor-t03",
-   "brand": "Leapmotor",
-   "model": "T03",
-   "body": "Hatchback",
-   "batteryKwh": 36.3,
-   "rangeWltp": 265,
-   "dcMaxKw": 48,
-   "acMaxKw": 6.6,
-   "dc10to80Min": 36,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "porsche-taycan",
-   "brand": "Porsche",
-   "model": "Taycan 4S",
-   "body": "Sedan",
-   "batteryKwh": 97.0,
-   "rangeWltp": 630,
-   "dcMaxKw": 320,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 18,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "hyundai-ioniq6-63",
-   "brand": "Hyundai",
-   "model": "IONIQ 6 Advance 63 kWh",
-   "body": "Sedan",
-   "batteryKwh": 63.0,
-   "rangeWltp": 521,
-   "dcMaxKw": 220,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 18,
-   "isNew": true,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "hyundai-ioniq6-84",
-   "brand": "Hyundai",
-   "model": "IONIQ 6 Progressive 84 kWh",
-   "body": "Sedan",
-   "batteryKwh": 84.0,
-   "rangeWltp": 680,
-   "dcMaxKw": 260,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 18,
-   "isNew": true,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "hyundai-ioniq6-77",
-   "brand": "Hyundai",
-   "model": "IONIQ 6 77.4 kWh (2023-2025)",
-   "body": "Sedan",
-   "batteryKwh": 77.4,
-   "rangeWltp": 614,
-   "dcMaxKw": 233,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 18,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "hyundai-ioniq6-53",
-   "brand": "Hyundai",
-   "model": "IONIQ 6 53 kWh (2023-2025)",
-   "body": "Sedan",
-   "batteryKwh": 53.0,
-   "rangeWltp": 429,
-   "dcMaxKw": 175,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 18,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "hyundai-inster",
-   "brand": "Hyundai",
-   "model": "Inster 49 kWh",
-   "body": "Hatchback",
-   "batteryKwh": 49.0,
-   "rangeWltp": 370,
-   "dcMaxKw": 85,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 30,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "kgm-torres-evx",
-   "brand": "KG Mobility",
-   "model": "Torres EVX",
-   "body": "SUV",
-   "batteryKwh": 73.4,
-   "rangeWltp": 462,
-   "dcMaxKw": 120,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 37,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "mini-countryman-e",
-   "brand": "MINI",
-   "model": "Countryman E",
-   "body": "SUV",
-   "batteryKwh": 64.6,
-   "rangeWltp": 462,
-   "dcMaxKw": 130,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 29,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "citroen-ec3-aircross",
-   "brand": "Citroën",
-   "model": "ë-C3 Aircross",
-   "body": "SUV",
-   "batteryKwh": 44.0,
-   "rangeWltp": 300,
-   "dcMaxKw": 100,
-   "acMaxKw": 7.4,
-   "dc10to80Min": 26,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "citroen-ec3",
-   "brand": "Citroën",
-   "model": "ë-C3",
-   "body": "Hatchback",
-   "batteryKwh": 44.0,
-   "rangeWltp": 320,
-   "dcMaxKw": 100,
-   "acMaxKw": 7.4,
-   "dc10to80Min": 26,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "opel-frontera-e",
-   "brand": "Opel",
-   "model": "Frontera Electric",
-   "body": "SUV",
-   "batteryKwh": 44.0,
-   "rangeWltp": 305,
-   "dcMaxKw": 100,
-   "acMaxKw": 7.4,
-   "dc10to80Min": 26,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "bmw-ix3-50",
-   "brand": "BMW",
-   "model": "iX3 50 xDrive (Neue Klasse)",
-   "body": "SUV",
-   "batteryKwh": 108.7,
-   "rangeWltp": 805,
-   "dcMaxKw": 400,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 21,
-   "isNew": true,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "mercedes-cla-250",
-   "brand": "Mercedes-Benz",
-   "model": "CLA 250+ EQ",
-   "body": "Sedan",
-   "batteryKwh": 85.0,
-   "rangeWltp": 792,
-   "dcMaxKw": 320,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 22,
-   "isNew": true,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "volvo-ex40-er",
-   "brand": "Volvo",
-   "model": "EX40 Single Motor Extended Range",
-   "body": "SUV",
-   "batteryKwh": 79.0,
-   "rangeWltp": 572,
-   "dcMaxKw": 200,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 28,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "volvo-ex30-sr",
-   "brand": "Volvo",
-   "model": "EX30 Standart Menzil",
-   "body": "SUV",
-   "batteryKwh": 51.0,
-   "rangeWltp": 344,
-   "dcMaxKw": 134,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 26,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "kia-ev9",
-   "brand": "Kia",
-   "model": "EV9 99.8 kWh",
-   "body": "SUV",
-   "batteryKwh": 99.8,
-   "rangeWltp": 563,
-   "dcMaxKw": 210,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 24,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "kia-ev3-sr",
-   "brand": "Kia",
-   "model": "EV3 Standart Menzil",
-   "body": "SUV",
-   "batteryKwh": 58.3,
-   "rangeWltp": 436,
-   "dcMaxKw": 101,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 29,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "byd-atto2",
-   "brand": "BYD",
-   "model": "Atto 2",
-   "body": "SUV",
-   "batteryKwh": 45.1,
-   "rangeWltp": 312,
-   "dcMaxKw": 65,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 37,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "skoda-elroq-85",
-   "brand": "Skoda",
-   "model": "Elroq 85",
-   "body": "SUV",
-   "batteryKwh": 77.0,
-   "rangeWltp": 581,
-   "dcMaxKw": 175,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 28,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "vw-id7-pro",
-   "brand": "Volkswagen",
-   "model": "ID.7 Pro",
-   "body": "Sedan",
-   "batteryKwh": 77.0,
-   "rangeWltp": 621,
-   "dcMaxKw": 175,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 26,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "renault-scenic-87",
-   "brand": "Renault",
-   "model": "Scenic E-Tech 87 kWh",
-   "body": "SUV",
-   "batteryKwh": 87.0,
-   "rangeWltp": 625,
-   "dcMaxKw": 150,
-   "acMaxKw": 22.0,
-   "dc10to80Min": 37,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "peugeot-e3008",
-   "brand": "Peugeot",
-   "model": "e-3008 73 kWh",
-   "body": "SUV",
-   "batteryKwh": 73.0,
-   "rangeWltp": 527,
-   "dcMaxKw": 160,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 30,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "jeep-avenger",
-   "brand": "Jeep",
-   "model": "Avenger Elektrik",
-   "body": "SUV",
-   "batteryKwh": 51.0,
-   "rangeWltp": 400,
-   "dcMaxKw": 100,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 30,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "dacia-spring",
-   "brand": "Dacia",
-   "model": "Spring Electric",
-   "body": "Hatchback",
-   "batteryKwh": 26.8,
-   "rangeWltp": 225,
-   "dcMaxKw": 30,
-   "acMaxKw": 7.0,
-   "dc10to80Min": 45,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "leapmotor-c10",
-   "brand": "Leapmotor",
-   "model": "C10",
-   "body": "SUV",
-   "batteryKwh": 69.9,
-   "rangeWltp": 420,
-   "dcMaxKw": 84,
-   "acMaxKw": 6.6,
-   "dc10to80Min": 30,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  },
-  {
-   "id": "polestar-2-lr",
-   "brand": "Polestar",
-   "model": "2 Long Range Single Motor",
-   "body": "Sedan",
-   "batteryKwh": 79.0,
-   "rangeWltp": 659,
-   "dcMaxKw": 205,
-   "acMaxKw": 11.0,
-   "dc10to80Min": 28,
-   "isNew": false,
-   "connectors": [
-    "CCS2",
-    "Type 2"
-   ]
-  }
- ]
+  "version": 2,
+  "updated": "2026-12-26",
+  "vehicles": [
+    {"id": "togg-t10x-v2-lr", "brand": "Togg", "model": "T10X V2 Uzun Menzil", "body": "SUV", "batteryKwh": 88.5, "rangeWltp": 523, "dcMaxKw": 150, "acMaxKw": 11.0, "dc10to80Min": 28, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "togg-t10x-v1-sr", "brand": "Togg", "model": "T10X V1 Standart Menzil", "body": "SUV", "batteryKwh": 52.4, "rangeWltp": 314, "dcMaxKw": 150, "acMaxKw": 11.0, "dc10to80Min": 28, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "togg-t10f-lr", "brand": "Togg", "model": "T10F Uzun Menzil", "body": "Sedan", "batteryKwh": 88.5, "rangeWltp": 623, "dcMaxKw": 180, "acMaxKw": 11.0, "dc10to80Min": 28, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "tesla-my-rwd", "brand": "Tesla", "model": "Model Y Arkadan İtiş", "body": "SUV", "batteryKwh": 60.0, "rangeWltp": 534, "dcMaxKw": 175, "acMaxKw": 11.0, "dc10to80Min": 25, "isNew": false, "connectors": ["CCS2", "Type 2", "Tesla"]},
+    {"id": "tesla-my-lr", "brand": "Tesla", "model": "Model Y Long Range AWD", "body": "SUV", "batteryKwh": 78.0, "rangeWltp": 586, "dcMaxKw": 250, "acMaxKw": 11.0, "dc10to80Min": 27, "isNew": false, "connectors": ["CCS2", "Type 2", "Tesla"]},
+    {"id": "tesla-m3-rwd", "brand": "Tesla", "model": "Model 3 Arkadan İtiş", "body": "Sedan", "batteryKwh": 57.5, "rangeWltp": 554, "dcMaxKw": 170, "acMaxKw": 11.0, "dc10to80Min": 25, "isNew": false, "connectors": ["CCS2", "Type 2", "Tesla"]},
+    {"id": "tesla-m3-lr", "brand": "Tesla", "model": "Model 3 Long Range AWD", "body": "Sedan", "batteryKwh": 75.0, "rangeWltp": 629, "dcMaxKw": 250, "acMaxKw": 11.0, "dc10to80Min": 27, "isNew": false, "connectors": ["CCS2", "Type 2", "Tesla"]},
+    {"id": "byd-atto3", "brand": "BYD", "model": "Atto 3", "body": "SUV", "batteryKwh": 60.5, "rangeWltp": 420, "dcMaxKw": 88, "acMaxKw": 11.0, "dc10to80Min": 44, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "byd-dolphin", "brand": "BYD", "model": "Dolphin", "body": "Hatchback", "batteryKwh": 60.4, "rangeWltp": 427, "dcMaxKw": 88, "acMaxKw": 11.0, "dc10to80Min": 40, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "byd-seal", "brand": "BYD", "model": "Seal RWD", "body": "Sedan", "batteryKwh": 82.5, "rangeWltp": 570, "dcMaxKw": 150, "acMaxKw": 11.0, "dc10to80Min": 37, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "byd-sealu", "brand": "BYD", "model": "Seal U", "body": "SUV", "batteryKwh": 87.0, "rangeWltp": 500, "dcMaxKw": 140, "acMaxKw": 11.0, "dc10to80Min": 43, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "byd-sealion7", "brand": "BYD", "model": "Sealion 7", "body": "SUV", "batteryKwh": 82.5, "rangeWltp": 502, "dcMaxKw": 150, "acMaxKw": 11.0, "dc10to80Min": 32, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "mg4-sr", "brand": "MG", "model": "MG4 Standart", "body": "Hatchback", "batteryKwh": 51.0, "rangeWltp": 350, "dcMaxKw": 117, "acMaxKw": 6.6, "dc10to80Min": 35, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "mg4-lr", "brand": "MG", "model": "MG4 Uzun Menzil", "body": "Hatchback", "batteryKwh": 64.0, "rangeWltp": 435, "dcMaxKw": 135, "acMaxKw": 11.0, "dc10to80Min": 35, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "mg-zs-ev", "brand": "MG", "model": "ZS EV", "body": "SUV", "batteryKwh": 70.0, "rangeWltp": 440, "dcMaxKw": 92, "acMaxKw": 11.0, "dc10to80Min": 42, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "hyundai-kona", "brand": "Hyundai", "model": "Kona Electric 65 kWh", "body": "SUV", "batteryKwh": 65.4, "rangeWltp": 514, "dcMaxKw": 102, "acMaxKw": 11.0, "dc10to80Min": 41, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "hyundai-ioniq5", "brand": "Hyundai", "model": "IONIQ 5 84 kWh", "body": "SUV", "batteryKwh": 84.0, "rangeWltp": 570, "dcMaxKw": 235, "acMaxKw": 11.0, "dc10to80Min": 18, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "kia-ev3", "brand": "Kia", "model": "EV3 Uzun Menzil", "body": "SUV", "batteryKwh": 81.4, "rangeWltp": 605, "dcMaxKw": 128, "acMaxKw": 11.0, "dc10to80Min": 31, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "kia-ev6", "brand": "Kia", "model": "EV6 84 kWh", "body": "Crossover", "batteryKwh": 84.0, "rangeWltp": 582, "dcMaxKw": 258, "acMaxKw": 11.0, "dc10to80Min": 18, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "renault-5", "brand": "Renault", "model": "5 E-Tech 52 kWh", "body": "Hatchback", "batteryKwh": 52.0, "rangeWltp": 410, "dcMaxKw": 100, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "renault-megane", "brand": "Renault", "model": "Megane E-Tech 60 kWh", "body": "Crossover", "batteryKwh": 60.0, "rangeWltp": 450, "dcMaxKw": 130, "acMaxKw": 22.0, "dc10to80Min": 32, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "vw-id3", "brand": "Volkswagen", "model": "ID.3 Pro", "body": "Hatchback", "batteryKwh": 59.0, "rangeWltp": 434, "dcMaxKw": 120, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "vw-id4", "brand": "Volkswagen", "model": "ID.4 Pro", "body": "SUV", "batteryKwh": 77.0, "rangeWltp": 550, "dcMaxKw": 135, "acMaxKw": 11.0, "dc10to80Min": 28, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "cupra-born", "brand": "Cupra", "model": "Born 59 kWh", "body": "Hatchback", "batteryKwh": 59.0, "rangeWltp": 425, "dcMaxKw": 120, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "skoda-enyaq", "brand": "Skoda", "model": "Enyaq 85", "body": "SUV", "batteryKwh": 77.0, "rangeWltp": 570, "dcMaxKw": 135, "acMaxKw": 11.0, "dc10to80Min": 28, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "bmw-ix1", "brand": "BMW", "model": "iX1 eDrive20", "body": "SUV", "batteryKwh": 64.7, "rangeWltp": 475, "dcMaxKw": 130, "acMaxKw": 11.0, "dc10to80Min": 29, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "bmw-i4", "brand": "BMW", "model": "i4 eDrive40", "body": "Sedan", "batteryKwh": 81.3, "rangeWltp": 590, "dcMaxKw": 205, "acMaxKw": 11.0, "dc10to80Min": 31, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "mercedes-eqa", "brand": "Mercedes-Benz", "model": "EQA 250+", "body": "SUV", "batteryKwh": 70.5, "rangeWltp": 528, "dcMaxKw": 100, "acMaxKw": 11.0, "dc10to80Min": 35, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "volvo-ex30", "brand": "Volvo", "model": "EX30 Uzun Menzil", "body": "SUV", "batteryKwh": 64.0, "rangeWltp": 476, "dcMaxKw": 153, "acMaxKw": 11.0, "dc10to80Min": 27, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "peugeot-e2008", "brand": "Peugeot", "model": "e-2008 54 kWh", "body": "SUV", "batteryKwh": 51.0, "rangeWltp": 406, "dcMaxKw": 100, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "opel-corsa", "brand": "Opel", "model": "Corsa Electric", "body": "Hatchback", "batteryKwh": 51.0, "rangeWltp": 402, "dcMaxKw": 100, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "fiat-600e", "brand": "Fiat", "model": "600e", "body": "SUV", "batteryKwh": 51.0, "rangeWltp": 409, "dcMaxKw": 100, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "citroen-ec4", "brand": "Citroën", "model": "ë-C4 54 kWh", "body": "Hatchback", "batteryKwh": 51.0, "rangeWltp": 420, "dcMaxKw": 100, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "smart-1", "brand": "smart", "model": "#1 Pro+", "body": "SUV", "batteryKwh": 62.0, "rangeWltp": 420, "dcMaxKw": 150, "acMaxKw": 22.0, "dc10to80Min": 30, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "leapmotor-t03", "brand": "Leapmotor", "model": "T03", "body": "Hatchback", "batteryKwh": 36.3, "rangeWltp": 265, "dcMaxKw": 48, "acMaxKw": 6.6, "dc10to80Min": 36, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "porsche-taycan", "brand": "Porsche", "model": "Taycan 4S", "body": "Sedan", "batteryKwh": 97.0, "rangeWltp": 630, "dcMaxKw": 320, "acMaxKw": 11.0, "dc10to80Min": 18, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "hyundai-ioniq6-63", "brand": "Hyundai", "model": "IONIQ 6 Advance 63 kWh", "body": "Sedan", "batteryKwh": 63.0, "rangeWltp": 521, "dcMaxKw": 220, "acMaxKw": 11.0, "dc10to80Min": 18, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "hyundai-ioniq6-84", "brand": "Hyundai", "model": "IONIQ 6 Progressive 84 kWh", "body": "Sedan", "batteryKwh": 84.0, "rangeWltp": 680, "dcMaxKw": 260, "acMaxKw": 11.0, "dc10to80Min": 18, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "hyundai-ioniq6-77", "brand": "Hyundai", "model": "IONIQ 6 77.4 kWh (2023-2025)", "body": "Sedan", "batteryKwh": 77.4, "rangeWltp": 614, "dcMaxKw": 233, "acMaxKw": 11.0, "dc10to80Min": 18, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "hyundai-ioniq6-53", "brand": "Hyundai", "model": "IONIQ 6 53 kWh (2023-2025)", "body": "Sedan", "batteryKwh": 53.0, "rangeWltp": 429, "dcMaxKw": 175, "acMaxKw": 11.0, "dc10to80Min": 18, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "hyundai-inster", "brand": "Hyundai", "model": "Inster 49 kWh", "body": "Hatchback", "batteryKwh": 49.0, "rangeWltp": 370, "dcMaxKw": 85, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "kgm-torres-evx", "brand": "KG Mobility", "model": "Torres EVX", "body": "SUV", "batteryKwh": 73.4, "rangeWltp": 462, "dcMaxKw": 120, "acMaxKw": 11.0, "dc10to80Min": 37, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "mini-countryman-e", "brand": "MINI", "model": "Countryman E", "body": "SUV", "batteryKwh": 64.6, "rangeWltp": 462, "dcMaxKw": 130, "acMaxKw": 11.0, "dc10to80Min": 29, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "citroen-ec3-aircross", "brand": "Citroën", "model": "ë-C3 Aircross", "body": "SUV", "batteryKwh": 44.0, "rangeWltp": 300, "dcMaxKw": 100, "acMaxKw": 7.4, "dc10to80Min": 26, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "citroen-ec3", "brand": "Citroën", "model": "ë-C3", "body": "Hatchback", "batteryKwh": 44.0, "rangeWltp": 320, "dcMaxKw": 100, "acMaxKw": 7.4, "dc10to80Min": 26, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "opel-frontera-e", "brand": "Opel", "model": "Frontera Electric", "body": "SUV", "batteryKwh": 44.0, "rangeWltp": 305, "dcMaxKw": 100, "acMaxKw": 7.4, "dc10to80Min": 26, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "bmw-ix3-50", "brand": "BMW", "model": "iX3 50 xDrive (Neue Klasse)", "body": "SUV", "batteryKwh": 108.7, "rangeWltp": 805, "dcMaxKw": 400, "acMaxKw": 11.0, "dc10to80Min": 21, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "mercedes-cla-250", "brand": "Mercedes-Benz", "model": "CLA 250+ EQ", "body": "Sedan", "batteryKwh": 85.0, "rangeWltp": 792, "dcMaxKw": 320, "acMaxKw": 11.0, "dc10to80Min": 22, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "volvo-ex40-er", "brand": "Volvo", "model": "EX40 Single Motor Extended Range", "body": "SUV", "batteryKwh": 79.0, "rangeWltp": 572, "dcMaxKw": 200, "acMaxKw": 11.0, "dc10to80Min": 28, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "volvo-ex30-sr", "brand": "Volvo", "model": "EX30 Standart Menzil", "body": "SUV", "batteryKwh": 51.0, "rangeWltp": 344, "dcMaxKw": 134, "acMaxKw": 11.0, "dc10to80Min": 26, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "kia-ev9", "brand": "Kia", "model": "EV9 99.8 kWh", "body": "SUV", "batteryKwh": 99.8, "rangeWltp": 563, "dcMaxKw": 210, "acMaxKw": 11.0, "dc10to80Min": 24, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "kia-ev3-sr", "brand": "Kia", "model": "EV3 Standart Menzil", "body": "SUV", "batteryKwh": 58.3, "rangeWltp": 436, "dcMaxKw": 101, "acMaxKw": 11.0, "dc10to80Min": 29, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "byd-atto2", "brand": "BYD", "model": "Atto 2", "body": "SUV", "batteryKwh": 45.1, "rangeWltp": 312, "dcMaxKw": 65, "acMaxKw": 11.0, "dc10to80Min": 37, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "skoda-elroq-85", "brand": "Skoda", "model": "Elroq 85", "body": "SUV", "batteryKwh": 77.0, "rangeWltp": 581, "dcMaxKw": 175, "acMaxKw": 11.0, "dc10to80Min": 28, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "vw-id7-pro", "brand": "Volkswagen", "model": "ID.7 Pro", "body": "Sedan", "batteryKwh": 77.0, "rangeWltp": 621, "dcMaxKw": 175, "acMaxKw": 11.0, "dc10to80Min": 26, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "renault-scenic-87", "brand": "Renault", "model": "Scenic E-Tech 87 kWh", "body": "SUV", "batteryKwh": 87.0, "rangeWltp": 625, "dcMaxKw": 150, "acMaxKw": 22.0, "dc10to80Min": 37, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "peugeot-e3008", "brand": "Peugeot", "model": "e-3008 73 kWh", "body": "SUV", "batteryKwh": 73.0, "rangeWltp": 527, "dcMaxKw": 160, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "jeep-avenger", "brand": "Jeep", "model": "Avenger Elektrik", "body": "SUV", "batteryKwh": 51.0, "rangeWltp": 400, "dcMaxKw": 100, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "dacia-spring", "brand": "Dacia", "model": "Spring Electric", "body": "Hatchback", "batteryKwh": 26.8, "rangeWltp": 225, "dcMaxKw": 30, "acMaxKw": 7.0, "dc10to80Min": 45, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "leapmotor-c10", "brand": "Leapmotor", "model": "C10", "body": "SUV", "batteryKwh": 69.9, "rangeWltp": 420, "dcMaxKw": 84, "acMaxKw": 6.6, "dc10to80Min": 30, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "polestar-2-lr", "brand": "Polestar", "model": "2 Long Range Single Motor", "body": "Sedan", "batteryKwh": 79.0, "rangeWltp": 659, "dcMaxKw": 205, "acMaxKw": 11.0, "dc10to80Min": 28, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "togg-t10x-4more", "brand": "Togg", "model": "T10X V2 4More", "body": "SUV", "batteryKwh": 88.5, "rangeWltp": 468, "dcMaxKw": 180, "acMaxKw": 11.0, "dc10to80Min": 28, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "togg-t10f-sr", "brand": "Togg", "model": "T10F V1 Standart Menzil", "body": "Sedan", "batteryKwh": 52.4, "rangeWltp": 335, "dcMaxKw": 180, "acMaxKw": 11.0, "dc10to80Min": 28, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "togg-t10f-4more", "brand": "Togg", "model": "T10F V2 4More", "body": "Sedan", "batteryKwh": 88.5, "rangeWltp": 523, "dcMaxKw": 180, "acMaxKw": 11.0, "dc10to80Min": 28, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "tesla-my-prem-lr-rwd", "brand": "Tesla", "model": "Model Y Premium Long Range Arkadan İtiş", "body": "SUV", "batteryKwh": 79.0, "rangeWltp": 603, "dcMaxKw": 250, "acMaxKw": 11.0, "dc10to80Min": 27, "isNew": false, "connectors": ["CCS2", "Type 2", "Tesla"]},
+    {"id": "tesla-my-perf", "brand": "Tesla", "model": "Model Y Performance", "body": "SUV", "batteryKwh": 79.0, "rangeWltp": 580, "dcMaxKw": 250, "acMaxKw": 11.0, "dc10to80Min": 27, "isNew": false, "connectors": ["CCS2", "Type 2", "Tesla"]},
+    {"id": "kia-ev2-sr", "brand": "Kia", "model": "EV2 Standart Menzil", "body": "SUV", "batteryKwh": 42.2, "rangeWltp": 312, "dcMaxKw": 118, "acMaxKw": 11.0, "dc10to80Min": 29, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "kia-ev2-lr", "brand": "Kia", "model": "EV2 Uzun Menzil", "body": "SUV", "batteryKwh": 61.0, "rangeWltp": 440, "dcMaxKw": 115, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "kia-ev6-63", "brand": "Kia", "model": "EV6 Standart Menzil", "body": "Crossover", "batteryKwh": 63.0, "rangeWltp": 428, "dcMaxKw": 195, "acMaxKw": 11.0, "dc10to80Min": 18, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "kia-niro-ev", "brand": "Kia", "model": "Niro EV", "body": "SUV", "batteryKwh": 64.8, "rangeWltp": 460, "dcMaxKw": 73, "acMaxKw": 11.0, "dc10to80Min": 45, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "hyundai-ioniq3-sr", "brand": "Hyundai", "model": "IONIQ 3 Standart Menzil", "body": "Hatchback", "batteryKwh": 42.2, "rangeWltp": 343, "dcMaxKw": 110, "acMaxKw": 11.0, "dc10to80Min": 29, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "hyundai-ioniq3-lr", "brand": "Hyundai", "model": "IONIQ 3 Uzun Menzil", "body": "Hatchback", "batteryKwh": 61.0, "rangeWltp": 482, "dcMaxKw": 119, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "hyundai-ioniq5-63", "brand": "Hyundai", "model": "IONIQ 5 Standart Menzil", "body": "SUV", "batteryKwh": 63.0, "rangeWltp": 440, "dcMaxKw": 180, "acMaxKw": 11.0, "dc10to80Min": 18, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "hyundai-ioniq9-rwd", "brand": "Hyundai", "model": "IONIQ 9 Uzun Menzil 4x2", "body": "SUV", "batteryKwh": 110.3, "rangeWltp": 620, "dcMaxKw": 233, "acMaxKw": 11.0, "dc10to80Min": 24, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "hyundai-ioniq9-awd", "brand": "Hyundai", "model": "IONIQ 9 Uzun Menzil 4x4", "body": "SUV", "batteryKwh": 110.3, "rangeWltp": 600, "dcMaxKw": 233, "acMaxKw": 11.0, "dc10to80Min": 24, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "hyundai-kona-sr", "brand": "Hyundai", "model": "Kona Electric Standart Menzil", "body": "SUV", "batteryKwh": 48.4, "rangeWltp": 380, "dcMaxKw": 75, "acMaxKw": 11.0, "dc10to80Min": 38, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "hyundai-inster-sr", "brand": "Hyundai", "model": "Inster Standart Menzil", "body": "Hatchback", "batteryKwh": 42.0, "rangeWltp": 327, "dcMaxKw": 80, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "fiat-grande-panda", "brand": "Fiat", "model": "Grande Panda Elektrik", "body": "Hatchback", "batteryKwh": 43.8, "rangeWltp": 322, "dcMaxKw": 97, "acMaxKw": 7.4, "dc10to80Min": 31, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "fiat-500e", "brand": "Fiat", "model": "500e Giorgio Armani", "body": "Hatchback", "batteryKwh": 37.3, "rangeWltp": 235, "dcMaxKw": 85, "acMaxKw": 11.0, "dc10to80Min": 25, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "peugeot-e208", "brand": "Peugeot", "model": "e-208", "body": "Hatchback", "batteryKwh": 46.3, "rangeWltp": 363, "dcMaxKw": 101, "acMaxKw": 7.4, "dc10to80Min": 28, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "peugeot-e5008", "brand": "Peugeot", "model": "e-5008 73 kWh", "body": "SUV", "batteryKwh": 73.0, "rangeWltp": 472, "dcMaxKw": 160, "acMaxKw": 11.0, "dc10to80Min": 32, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "opel-grandland-e", "brand": "Opel", "model": "Grandland Electric", "body": "SUV", "batteryKwh": 73.0, "rangeWltp": 507, "dcMaxKw": 160, "acMaxKw": 11.0, "dc10to80Min": 32, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "opel-mokka-gse", "brand": "Opel", "model": "Mokka GSE", "body": "SUV", "batteryKwh": 50.8, "rangeWltp": 336, "dcMaxKw": 100, "acMaxKw": 11.0, "dc10to80Min": 28, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "citroen-ec4x", "brand": "Citroën", "model": "ë-C4 X", "body": "Sedan", "batteryKwh": 50.0, "rangeWltp": 360, "dcMaxKw": 100, "acMaxKw": 11.0, "dc10to80Min": 28, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "ds-n8", "brand": "DS", "model": "N°8 FWD Long Range", "body": "Sedan", "batteryKwh": 97.2, "rangeWltp": 710, "dcMaxKw": 160, "acMaxKw": 11.0, "dc10to80Min": 32, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "alpine-a290", "brand": "Alpine", "model": "A290", "body": "Hatchback", "batteryKwh": 52.0, "rangeWltp": 361, "dcMaxKw": 100, "acMaxKw": 11.0, "dc10to80Min": 31, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "volvo-ex60-p10", "brand": "Volvo", "model": "EX60 P10 AWD", "body": "SUV", "batteryKwh": 95.0, "rangeWltp": 648, "dcMaxKw": 370, "acMaxKw": 11.0, "dc10to80Min": 16, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "volvo-es90", "brand": "Volvo", "model": "ES90 Twin Motor Performance", "body": "Sedan", "batteryKwh": 102.0, "rangeWltp": 696, "dcMaxKw": 350, "acMaxKw": 11.0, "dc10to80Min": 22, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "volvo-ec40", "brand": "Volvo", "model": "EC40 Single Motor Extended Range", "body": "SUV", "batteryKwh": 79.0, "rangeWltp": 576, "dcMaxKw": 200, "acMaxKw": 11.0, "dc10to80Min": 28, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "bmw-ix2", "brand": "BMW", "model": "iX2 eDrive20", "body": "SUV", "batteryKwh": 64.7, "rangeWltp": 516, "dcMaxKw": 130, "acMaxKw": 11.0, "dc10to80Min": 29, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "bmw-i5", "brand": "BMW", "model": "i5 eDrive40", "body": "Sedan", "batteryKwh": 81.2, "rangeWltp": 627, "dcMaxKw": 200, "acMaxKw": 11.0, "dc10to80Min": 29, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "bmw-i5-touring", "brand": "BMW", "model": "i5 Touring xDrive40", "body": "Station", "batteryKwh": 81.2, "rangeWltp": 561, "dcMaxKw": 205, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "bmw-ix-60", "brand": "BMW", "model": "iX xDrive60", "body": "SUV", "batteryKwh": 109.1, "rangeWltp": 701, "dcMaxKw": 195, "acMaxKw": 11.0, "dc10to80Min": 35, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "bmw-i7-60", "brand": "BMW", "model": "i7 60 xDrive", "body": "Sedan", "batteryKwh": 112.4, "rangeWltp": 727, "dcMaxKw": 250, "acMaxKw": 11.0, "dc10to80Min": 28, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "mercedes-cla-200", "brand": "Mercedes-Benz", "model": "CLA 200+", "body": "Sedan", "batteryKwh": 85.0, "rangeWltp": 730, "dcMaxKw": 320, "acMaxKw": 11.0, "dc10to80Min": 22, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "mercedes-glb-200", "brand": "Mercedes-Benz", "model": "GLB 200+", "body": "SUV", "batteryKwh": 85.0, "rangeWltp": 590, "dcMaxKw": 320, "acMaxKw": 11.0, "dc10to80Min": 22, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "mercedes-glc-200", "brand": "Mercedes-Benz", "model": "GLC 200", "body": "SUV", "batteryKwh": 85.0, "rangeWltp": 615, "dcMaxKw": 320, "acMaxKw": 11.0, "dc10to80Min": 22, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "mercedes-glc-400", "brand": "Mercedes-Benz", "model": "GLC 400 4MATIC", "body": "SUV", "batteryKwh": 94.0, "rangeWltp": 642, "dcMaxKw": 330, "acMaxKw": 11.0, "dc10to80Min": 22, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "mercedes-c-400", "brand": "Mercedes-Benz", "model": "C 400 4MATIC", "body": "Sedan", "batteryKwh": 94.0, "rangeWltp": 709, "dcMaxKw": 330, "acMaxKw": 11.0, "dc10to80Min": 22, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "mercedes-eqe-280", "brand": "Mercedes-Benz", "model": "EQE 280", "body": "Sedan", "batteryKwh": 89.0, "rangeWltp": 664, "dcMaxKw": 170, "acMaxKw": 11.0, "dc10to80Min": 33, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "mercedes-eqs-500", "brand": "Mercedes-Benz", "model": "EQS 500 4MATIC", "body": "Sedan", "batteryKwh": 122.0, "rangeWltp": 818, "dcMaxKw": 350, "acMaxKw": 11.0, "dc10to80Min": 27, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "mercedes-g580", "brand": "Mercedes-Benz", "model": "G 580", "body": "SUV", "batteryKwh": 117.0, "rangeWltp": 467, "dcMaxKw": 210, "acMaxKw": 11.0, "dc10to80Min": 29, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "audi-q4-sr", "brand": "Audi", "model": "Q4 e-tron", "body": "SUV", "batteryKwh": 59.0, "rangeWltp": 440, "dcMaxKw": 160, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "audi-q4-perf", "brand": "Audi", "model": "Q4 e-tron performance", "body": "SUV", "batteryKwh": 79.0, "rangeWltp": 563, "dcMaxKw": 165, "acMaxKw": 11.0, "dc10to80Min": 30, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "audi-q6-perf", "brand": "Audi", "model": "Q6 e-tron performance", "body": "SUV", "batteryKwh": 94.9, "rangeWltp": 625, "dcMaxKw": 269, "acMaxKw": 11.0, "dc10to80Min": 23, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "audi-a6-sb-perf", "brand": "Audi", "model": "A6 Sportback e-tron performance", "body": "Sedan", "batteryKwh": 94.9, "rangeWltp": 765, "dcMaxKw": 269, "acMaxKw": 11.0, "dc10to80Min": 23, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "audi-a6-avant-perf", "brand": "Audi", "model": "A6 Avant e-tron performance", "body": "Station", "batteryKwh": 94.9, "rangeWltp": 734, "dcMaxKw": 269, "acMaxKw": 11.0, "dc10to80Min": 23, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "audi-etron-gt-s", "brand": "Audi", "model": "S e-tron GT", "body": "Sedan", "batteryKwh": 97.0, "rangeWltp": 609, "dcMaxKw": 322, "acMaxKw": 11.0, "dc10to80Min": 18, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "ford-puma-gen-e", "brand": "Ford", "model": "Puma Gen-E", "body": "SUV", "batteryKwh": 43.0, "rangeWltp": 353, "dcMaxKw": 100, "acMaxKw": 11.0, "dc10to80Min": 23, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "ford-explorer-58", "brand": "Ford", "model": "Explorer 140 kW", "body": "SUV", "batteryKwh": 58.0, "rangeWltp": 440, "dcMaxKw": 105, "acMaxKw": 11.0, "dc10to80Min": 26, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "ford-explorer-awd", "brand": "Ford", "model": "Explorer AWD", "body": "SUV", "batteryKwh": 79.0, "rangeWltp": 529, "dcMaxKw": 185, "acMaxKw": 11.0, "dc10to80Min": 26, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "ford-capri-58", "brand": "Ford", "model": "Capri 140 kW", "body": "SUV", "batteryKwh": 58.0, "rangeWltp": 437, "dcMaxKw": 105, "acMaxKw": 11.0, "dc10to80Min": 26, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "ford-capri-awd", "brand": "Ford", "model": "Capri AWD", "body": "SUV", "batteryKwh": 79.0, "rangeWltp": 557, "dcMaxKw": 185, "acMaxKw": 11.0, "dc10to80Min": 26, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "porsche-macan", "brand": "Porsche", "model": "Macan Electric", "body": "SUV", "batteryKwh": 94.9, "rangeWltp": 641, "dcMaxKw": 270, "acMaxKw": 11.0, "dc10to80Min": 23, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "porsche-macan-4s", "brand": "Porsche", "model": "Macan 4S Electric", "body": "SUV", "batteryKwh": 94.9, "rangeWltp": 611, "dcMaxKw": 269, "acMaxKw": 11.0, "dc10to80Min": 23, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "porsche-cayenne-e", "brand": "Porsche", "model": "Cayenne Electric", "body": "SUV", "batteryKwh": 108.7, "rangeWltp": 643, "dcMaxKw": 390, "acMaxKw": 11.0, "dc10to80Min": 16, "isNew": true, "connectors": ["CCS2", "Type 2"]},
+    {"id": "byd-seal-awd", "brand": "BYD", "model": "Seal AWD", "body": "Sedan", "batteryKwh": 82.5, "rangeWltp": 520, "dcMaxKw": 150, "acMaxKw": 11.0, "dc10to80Min": 37, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "byd-tang", "brand": "BYD", "model": "Tang AWD", "body": "SUV", "batteryKwh": 108.8, "rangeWltp": 530, "dcMaxKw": 170, "acMaxKw": 11.0, "dc10to80Min": 46, "isNew": false, "connectors": ["CCS2", "Type 2"]},
+    {"id": "kgm-musso-ev", "brand": "KG Mobility", "model": "Musso EV 4x2", "body": "Pickup", "batteryKwh": 80.6, "rangeWltp": 420, "dcMaxKw": 120, "acMaxKw": 11.0, "dc10to80Min": 36, "isNew": true, "connectors": ["CCS2", "Type 2"]}
+  ]
 }
