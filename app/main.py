@@ -25,6 +25,8 @@ EVrota backend
   GET  /support/tickets             kullanıcının kendi destek kayıtları ve cevaplar
   POST /route/plan                  şarj duraklı rota planı (araca, mevsime, rezerve göre); breaks: namaz / yemek /
                                      namaz_yemek / dinlenme (şarj durakları mola saatine denk gelir), departAt: çıkış zamanı
+                                     "masraf": aynı yol benzinli / dizel ne tutar, köprü ücretleri, uçakla gidilir mi
+  GET  /trip/flight?a=&b=            uçak bileti (kişi başı tek yön, 2 gün önbellek)
   POST /agent/chat                   AI EV asistanı (Gemini + EVrota verisiyle fonksiyon çağrısı); "actions": uygulamanın yapacağı
                                      eylemler (kayıtlı yere yol tarifi, şarj duraklı rotayı aç)
   PUT/DELETE /me/push               bildirim anahtarı (FCM) ve bildirim tercihleri
@@ -50,13 +52,13 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from . import agent, auth, cache, campaign, config, crowd, db, epdk, google_auth, grid, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, slackbot, usage, watch
+from . import agent, auth, cache, campaign, config, crowd, db, epdk, google_auth, grid, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, slackbot, trip_cost, usage, watch
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.30.4"
+VERSION = "0.31.0"
 
 
 @asynccontextmanager
@@ -68,7 +70,9 @@ async def lifespan(_: FastAPI):
     watcher = asyncio.create_task(watch.loop())   # "boşalınca haber ver" kontrolü
     slack_task = asyncio.create_task(slackbot.loop())   # Slack'ten destek cevabı (ayarlıysa)
     epdk_task = asyncio.create_task(epdk.loop())         # EPDK resmi istasyon kataloğu (gecede bir)
+    price_task = asyncio.create_task(trip_cost.loop())   # akaryakıt ve köprü fiyatları (günde / haftada bir)
     yield
+    price_task.cancel()
     watcher.cancel()
     slack_task.cancel()
     epdk_task.cancel()
@@ -200,11 +204,11 @@ async def vehicles(_: str = Depends(auth.require_device)):
 
 
 # ── Fiyatlar ───────────────────────────────────────────────────
-# İlk sürümde fiyatlar ConfigMap'ten gelen prices.json'dan okunur (elle güncellenir).
-# Otomatik toplama (EPDK, akaryakıt, operatör tarifeleri) sonraki adımda bu dosyayı yazacak.
+# Şarj tarifeleri ConfigMap'ten gelen prices.json'dan okunur (elle güncellenir). Akaryakıt boşsa canlı fiyat
+# (app/trip_cost.py) eklenir; ConfigMap'e elle yazılan akaryakıt fiyatı önceliklidir.
 @app.get("/prices")
 async def prices(_: str = Depends(auth.require_device)):
-    data = _load_json(config.PRICES_FILE)
+    data = await trip_cost.merged_prices()
     if not data:
         raise HTTPException(503, "Fiyat bilgisi henüz tanımlı değil")
     return data
@@ -871,7 +875,24 @@ async def route_plan(body: RouteIn, request: Request, device: str = Depends(auth
                                    time.time() - 3600 < body.departAt < time.time() + 8 * 86400 else None)
     if "error" in res:
         raise HTTPException(422, res["error"])
+    try:                                    # masraf hesaplanamazsa rota yine de döner
+        v = next((x for x in news._catalog() if x["id"] == body.vehicleId), None)
+        res["masraf"] = await trip_cost.compare(res, v, route_planner.decode_polyline(res["polyline"])) if v else None
+    except Exception as e:
+        log.warning("Yol masrafı eklenemedi: %s", e)
+        res["masraf"] = None
     return res
+
+
+@app.get("/trip/flight")
+async def trip_flight(a: str, b: str, device: str = Depends(auth.require_device)):
+    """Uçak bileti (kişi başı, tek yön). a ve b: /route/plan cevabındaki masraf.ucak şehirleri.
+    durum: "var" | "yok" | "hazirlaniyor" (5 sn sonra yeniden sor)."""
+    if len(a) > 40 or len(b) > 40:
+        raise HTTPException(400, "Geçersiz şehir")
+    if await cache.incr(f"fl:d:{device}:{time.strftime('%Y%m%d', time.gmtime())}", 90000) > 200:
+        raise HTTPException(429, "Çok fazla istek")
+    return await trip_cost.flight(a, b)
 
 
 @app.get("/weather")

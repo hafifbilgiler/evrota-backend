@@ -89,8 +89,12 @@ location /evrota/ {
 ## Fiyatlar
 
 `k8s/20-configmap-prices.yaml` içindeki değerleri doldurup `kubectl apply` yapın; pod
-dosyayı her istekte okur. `null` bırakılan alanlar uygulamada otomatik doldurulmaz.
-Otomatik toplama (EPDK tarifesi, akaryakıt, operatör tarifeleri) sonraki adım.
+dosyayı her istekte okur. Akaryakıt alanları `null` ise canlı fiyat kullanılır (elle yazılan önceliklidir).
+
+Canlı fiyatlar (`app/trip_cost.py`): Gemini + Google Search ile akaryakıt günde bir, köprü ücretleri haftada bir,
+uçak bileti şehir çifti sorulunca alınır (2 gün önbellek, günde en fazla `FLIGHT_DAILY_CAP` arama). Rakam ancak iki ayrı
+site aynı fiyatı verirse kullanılır; %10'dan büyük değişim ikinci sorguda da aynı çıkarsa yayına girer ve Slack'e yazılır.
+Kapatmak için `LIVE_PRICES=false`. Sınama: `kubectl -n evrota exec deploy/evrota-api -- python -m app.trip_cost`
 
 ## Haberler
 

@@ -23,6 +23,7 @@ EVENTS = {
     "sekme_sarj": "Şarj sekmesi", "sekme_rota": "Rota sekmesi", "sekme_asistan": "Asistan sekmesi",
     "sekme_kesfet": "Keşfet sekmesi", "sekme_ben": "Ben sekmesi",
     "yol_tarifi": "Yol tarifi açma", "favori": "Favoriye ekleme",
+    "masraf_gor": "Yol masrafını açma", "masraf_paylas": "Yol masrafını paylaşma",
     "rota_plan": "Rota planlama", "rota_hata": "Rota hatası", "rota_paylas": "Rota paylaşma",
     "asistan_soru": "Asistana soru", "asistan_hata": "Asistan hatası", "asistan_sure": "Asistan zaman aşımı",
     "asistan_ses": "Sesli soru", "asistan_durdur": "Asistanı durdurma",

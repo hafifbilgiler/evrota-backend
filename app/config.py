@@ -84,6 +84,12 @@ DB_PORT = int(os.getenv("DB_PORT", "5432"))
 DB_USER = os.getenv("DB_USER", "evrota")
 DB_NAME = os.getenv("DB_NAME", "evrota")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
+# Canlı fiyatlar (app/trip_cost.py): akaryakıt günde bir, köprü haftada bir, uçak bileti şehir çifti sorulunca
+LIVE_PRICES = os.getenv("LIVE_PRICES", "true").lower() == "true"
+PRICE_GEMINI_MODEL = os.getenv("PRICE_GEMINI_MODEL", "") or GEMINI_MODEL
+FLIGHT_DAILY_CAP = int(os.getenv("FLIGHT_DAILY_CAP", "25"))        # günlük yeni bilet araması (Google araması ayda 5.000 ücretsiz)
+FLIGHT_TTL = int(os.getenv("FLIGHT_TTL", "172800"))                # bilet fiyatı 2 gün herkese önbellekten
+FLIGHT_WAIT = float(os.getenv("FLIGHT_WAIT", "12"))                # uygulama en fazla bu kadar bekler (sn)
 # Rota planlayıcı (Routes API + rota üzerinde istasyon araması); yoksa Places anahtarı denenir
 ROUTES_KEY = os.getenv("GOOGLE_ROUTES_API_KEY", "") or os.getenv("GOOGLE_PLACES_API_KEY", "")
 ROUTE_DAILY_LIMIT = int(os.getenv("ROUTE_DAILY_LIMIT", "15"))
