@@ -90,6 +90,13 @@ PRICE_GEMINI_MODEL = os.getenv("PRICE_GEMINI_MODEL", "") or GEMINI_MODEL
 FLIGHT_DAILY_CAP = int(os.getenv("FLIGHT_DAILY_CAP", "25"))        # günlük yeni bilet araması (Google araması ayda 5.000 ücretsiz)
 FLIGHT_TTL = int(os.getenv("FLIGHT_TTL", "172800"))                # bilet fiyatı 2 gün herkese önbellekten
 FLIGHT_WAIT = float(os.getenv("FLIGHT_WAIT", "12"))                # uygulama en fazla bu kadar bekler (sn)
+# Mola Rehberi (app/rehber.py): durak çevresindeki yerler. Harcanan her arama ertesi günkü katalog sınırından düşülür (app/grid.py),
+# ayda 5.000 ücretsiz çağrı aşılmaz. Google yer adlarını uzun süre saklamaya izin vermiyor: kısa önbellek.
+MOLA_DAILY_CAP = int(os.getenv("MOLA_DAILY_CAP", "20"))
+MOLA_TTL = int(os.getenv("MOLA_TTL", "86400"))
+# Varış Rehberi: şehir başına mevsimde bir kez üretilir (2 kısa Gemini çağrısı); günde en fazla bu kadar yeni şehir
+GUIDE_GEMINI_MODEL = os.getenv("GUIDE_GEMINI_MODEL", "") or GEMINI_MODEL
+GUIDE_DAILY_CAP = int(os.getenv("GUIDE_DAILY_CAP", "40"))
 # Rota planlayıcı (Routes API + rota üzerinde istasyon araması); yoksa Places anahtarı denenir
 ROUTES_KEY = os.getenv("GOOGLE_ROUTES_API_KEY", "") or os.getenv("GOOGLE_PLACES_API_KEY", "")
 ROUTE_DAILY_LIMIT = int(os.getenv("ROUTE_DAILY_LIMIT", "15"))

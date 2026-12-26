@@ -95,14 +95,20 @@ async def _routes(client, origin: dict, dest: dict, avoid: Optional[dict] = None
     mods = {k: True for k, v in (avoid or {}).items() if v}
     if mods:
         body["routeModifiers"] = mods
-    r = await client.post("https://routes.googleapis.com/directions/v2:computeRoutes", json=body,
-                          headers={"X-Goog-Api-Key": config.ROUTES_KEY,
-                                   "X-Goog-FieldMask": "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.legs.endLocation"})
+    fields = "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.legs.endLocation"
+    # Varış yer kimliği (şehir rehberi için) alınamazsa rota yine de istenir
+    for mask in ("geocodingResults.destination.placeId," + fields, fields):
+        r = await client.post("https://routes.googleapis.com/directions/v2:computeRoutes", json=body,
+                              headers={"X-Goog-Api-Key": config.ROUTES_KEY, "X-Goog-FieldMask": mask})
+        if r.status_code != 400 or "mask" not in r.text.lower():
+            break
     if r.status_code != 200:
         log.warning("Routes HTTP %s: %s", r.status_code, r.text[:300])
         return []
-    out = []
-    for x in (r.json().get("routes") or [])[:3]:
+    out, d = [], r.json()
+    # Yazıyla girilen varışın Google yer kimliği: varış ilini bulmak için (şehir rehberi)
+    dest_id = ((d.get("geocodingResults") or {}).get("destination") or {}).get("placeId") or dest.get("placeId")
+    for x in (d.get("routes") or [])[:3]:
         # Çıkış ve varış aynı yerse Google mesafesiz / çizgisiz rota döner: atla (yoksa sunucu hatası olurdu)
         if not x.get("distanceMeters") or not ((x.get("polyline") or {}).get("encodedPolyline")):
             continue
@@ -112,6 +118,7 @@ async def _routes(client, origin: dict, dest: dict, avoid: Optional[dict] = None
         out.append({"distanceKm": round(x["distanceMeters"] / 1000, 1),
                     "durationMin": round(int(str(x.get("duration", "0s")).rstrip("s") or 0) / 60),
                     "polyline": x["polyline"]["encodedPolyline"],
+                    "destPlaceId": dest_id,
                     "end": [end.get("latitude"), end.get("longitude")],
                     "viaPts": [[p.get("latitude"), p.get("longitude")] for p in vias if p.get("latitude") is not None]})
     return out
@@ -787,7 +794,7 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
     return {
         "vehicle": f'{v["brand"]} {v["model"]}', "winter": winter, "realRangeKm": round(real_range),
         "distanceKm": total, "driveMin": route["durationMin"], "polyline": route["polyline"],
-        "routeIndex": route_index,
+        "routeIndex": route_index, "destPlaceId": route.get("destPlaceId"),
         "alternatives": [{"index": i, "distanceKm": r["distanceKm"], "durationMin": r["durationMin"],
                           "polyline": r["polyline"]} for i, r in enumerate(routes)],
         "stops": stops, "chargeMin": charge_total,

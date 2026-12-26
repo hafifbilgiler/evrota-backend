@@ -96,6 +96,12 @@ uçak bileti şehir çifti sorulunca alınır (2 gün önbellek, günde en fazla
 site aynı fiyatı verirse kullanılır; %10'dan büyük değişim ikinci sorguda da aynı çıkarsa yayına girer ve Slack'e yazılır.
 Kapatmak için `LIVE_PRICES=false`. Sınama: `kubectl -n evrota exec deploy/evrota-api -- python -m app.trip_cost`
 
+## Mola ve Varış Rehberi (`app/rehber.py`)
+`GET /trip/mola` durağın çevresindeki yerler (Google Places, günde en fazla `MOLA_DAILY_CAP` yeni arama). `GET /trip/sehir?il=` şehrin yiyecekleri ve
+gün planı. Hazır dosya yok: bir şehre ilk rota çizilince Gemini yazar, ikinci bir okuma ve Google Haritalar araması ile doğrulanır, `city_guides`
+tablosunda mevsim başına saklanır (`GUIDE_DAILY_CAP`: günde en fazla yeni şehir). Model: `GUIDE_GEMINI_MODEL` (boşsa `GEMINI_MODEL`).
+Sınama: `kubectl -n evrota exec deploy/evrota-api -- python -m app.rehber Antalya` (`--yenile` yeniden yazdırır)
+
 ## Bekleme ücreti
 
 `data/bekleme_ucreti.json`: şarj bitip araç çekilmeyince firmanın kestiği ücret, firmanın kendi sayfasından kaynak ve tarihle. Rota

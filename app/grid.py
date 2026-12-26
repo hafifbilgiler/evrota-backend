@@ -19,7 +19,7 @@ import asyncio
 import logging
 import math
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import httpx
@@ -93,6 +93,9 @@ async def _spend(live: bool = False) -> bool:
     """Günlük Google sınırından bir çağrı düş (katalog ve canlı ayrı sayılır). Sınır aşıldıysa False."""
     day = datetime.now(timezone.utc).strftime('%Y%m%d')
     key, cap = (f"cap:live:{day}", config.DAILY_LIVE_CAP) if live else (f"cap:{day}", config.DAILY_PLACES_CAP)
+    if not live:                     # Mola Rehberi aynı ücretsiz 5.000'den harcar: dünkü aramaları bugünkü katalogdan düşülür
+        dun = (datetime.now(timezone.utc) - timedelta(days=1)).strftime('%Y%m%d')
+        cap -= min(int(await cache.get_json(f"molacap:{dun}") or 0), config.MOLA_DAILY_CAP)
     used = await cache.incr(key, 90000)
     if used > cap:
         if used == cap + 1:

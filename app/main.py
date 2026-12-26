@@ -27,6 +27,8 @@ EVrota backend
                                      namaz_yemek / dinlenme (şarj durakları mola saatine denk gelir), departAt: çıkış zamanı
                                      "masraf": aynı yol benzinli / dizel ne tutar, köprü ücretleri, uçakla gidilir mi
   GET  /trip/flight?a=&b=            uçak bileti (kişi başı tek yön, 2 gün önbellek)
+  GET  /trip/mola?lat=&lng=&il=&dk=  Mola Rehberi: şarj süresinde yürüyüp dönülecek yerler (Premium değilse ilk öneri)
+  GET  /trip/sehir?il=               Varış Rehberi: yiyecekler, gezilecek yerler, gün planı (Premium)
   POST /agent/chat                   AI EV asistanı (Gemini + EVrota verisiyle fonksiyon çağrısı); "actions": uygulamanın yapacağı
                                      eylemler (kayıtlı yere yol tarifi, şarj duraklı rotayı aç)
   PUT/DELETE /me/push               bildirim anahtarı (FCM) ve bildirim tercihleri
@@ -52,13 +54,13 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from . import agent, auth, bekleme, cache, campaign, config, crowd, db, epdk, google_auth, grid, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, slackbot, trip_cost, usage, watch
+from . import agent, auth, bekleme, cache, campaign, config, crowd, db, epdk, google_auth, grid, iller, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, rehber, route_planner, slack, slackbot, trip_cost, usage, watch
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.31.2"
+VERSION = "0.32.0"
 
 
 @asynccontextmanager
@@ -647,7 +649,7 @@ def _merge_progress(old, new: dict) -> dict:
         b = list(nb.get(bid) or []) + [0, 0, 0]
         badges[bid] = [min([x for x in (a[k], b[k]) if isinstance(x, (int, float)) and x > 0], default=0) for k in range(3)]
     oc, nc = old.get("counters") or {}, new.get("counters") or {}
-    counters = {k: max(int(oc.get(k) or 0), int(nc.get(k) or 0)) for k in ("rated", "reports")}
+    counters = {k: max(int(oc.get(k) or 0), int(nc.get(k) or 0)) for k in ("rated", "reports", "bingo")}
     fs = [int(x) for x in (oc.get("firstSeen"), nc.get("firstSeen")) if isinstance(x, (int, float)) and x > 0]
     counters["firstSeen"] = min(fs) if fs else 0
     return {**old, **new, "badges": badges, "counters": counters}
@@ -885,6 +887,23 @@ async def route_plan(body: RouteIn, request: Request, device: str = Depends(auth
         res["masraf"] = None
     for s in res["stops"]:                  # şarj bitip araç çekilmezse firmanın kestiği ücret (bilinmiyorsa null)
         s["bekleme"] = bekleme.for_station(s.get("operator"), s.get("name"), dc=(s.get("maxKw") or 0) > 22)
+        s["il"] = iller.from_address(s.get("address")) or iller.at(s["lat"], s["lng"])
+        s["meshur"] = [x["ad"] for x in ((await rehber.cached(s["il"])) or {}).get("lezzet") or []]      # Yol Bingosu'nun yemek karesi
+    # Varış ili: Google'ın adresinden; ev/iş haritadan işaretlendiyse il sınırlarından. Bulunamazsa düğme çıkmaz.
+    res["varisIl"] = res["varisRehber"] = None
+    try:
+        place = body.destPlaceId or res.pop("destPlaceId", None)
+        own = body.destLat is not None and body.destLng is not None and not body.destPlaceId
+        res["varisIl"] = iller.at(body.destLat, body.destLng) if own else ((await iller.of_place(place)) or {}).get("il")
+        end = route_planner.decode_polyline(res["polyline"])[-1]
+        res["varisRehber"] = rehber.guide_name(res["varisIl"], *end)
+        # Rehberler önbellekte yoksa şimdiden hazırlansın (rota cevabını bekletmez)
+        for n in [res["varisRehber"]] + [s["il"] for s in res["stops"][:3]]:
+            if n and not await rehber.cached(n):
+                rehber.prepare(n)
+    except Exception as e:
+        log.warning("Varış ili bulunamadı: %s", e)
+    res.pop("destPlaceId", None)
     return res
 
 
@@ -897,6 +916,26 @@ async def trip_flight(a: str, b: str, device: str = Depends(auth.require_device)
     if await cache.incr(f"fl:d:{device}:{time.strftime('%Y%m%d', time.gmtime())}", 90000) > 200:
         raise HTTPException(429, "Çok fazla istek")
     return await trip_cost.flight(a, b)
+
+
+@app.get("/trip/mola")
+async def trip_mola(request: Request, lat: float, lng: float, dk: int, il: Optional[str] = None,
+                    device: str = Depends(auth.require_device)):
+    """Mola Rehberi. Google'a sorulamazsa liste boş döner (bakildi: false), hata verilmez."""
+    if not (35 < lat < 43 and 25 < lng < 46) or not 5 <= dk <= 600:
+        raise HTTPException(400, "Geçersiz istek")
+    if await cache.incr(f"mola:d:{device}:{time.strftime('%Y%m%d', time.gmtime())}", 90000) > 200:
+        raise HTTPException(429, "Çok fazla istek")
+    return await rehber.mola(lat, lng, (il or "")[:40], dk, await premium.is_premium(auth.owner_of(request)))
+
+
+@app.get("/trip/sehir")
+async def trip_sehir(request: Request, il: str, _: str = Depends(auth.require_device)):
+    """Varış Rehberi. il: /route/plan cevabındaki varisRehber (il ya da tatil ilçesi). Gün planı yalnızca Premium'a gönderilir."""
+    d = await rehber.sehir(il[:40], await premium.is_premium(auth.owner_of(request)))
+    if not d:
+        raise HTTPException(404, "Böyle bir şehir yok")
+    return d
 
 
 @app.get("/weather")

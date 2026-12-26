@@ -135,6 +135,14 @@ CREATE INDEX IF NOT EXISTS support_tickets_status ON support_tickets (status, cr
 ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS slack_ts TEXT;
 CREATE INDEX IF NOT EXISTS support_tickets_slack ON support_tickets (slack_ts);
 -- EPDK (Şarj@TR) resmi istasyon kataloğu: her gece yenilenir; aynı işletmecinin aynı noktadaki üniteleri tek saha.
+-- Varış Rehberi: Gemini'nin yazdığı, haritada doğrulanan şehir rehberleri (app/rehber.py)
+CREATE TABLE IF NOT EXISTS city_guides (
+    name        TEXT NOT NULL,
+    season      TEXT NOT NULL,
+    data        JSONB NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (name, season)
+);
 CREATE TABLE IF NOT EXISTS epdk_sites (
     id          TEXT PRIMARY KEY,
     name        TEXT NOT NULL,
@@ -324,6 +332,20 @@ async def delete_user(uid: str) -> None:
             await c.execute("DELETE FROM rating_reports WHERE author=$1 OR reporter=$1", owner)
             await c.execute("DELETE FROM support_tickets WHERE owner=$1", owner)
             await c.execute("DELETE FROM users WHERE id=$1", uid)   # refresh_tokens CASCADE
+
+
+async def get_guide(name: str, season: str, max_days: int) -> Optional[dict]:
+    async with _pool.acquire() as c:
+        row = await c.fetchrow("SELECT data FROM city_guides WHERE name=$1 AND season=$2 AND created_at > now() - make_interval(days => $3)",
+                               name, season, max_days)
+        return json.loads(row["data"]) if row else None
+
+
+async def put_guide(name: str, season: str, data: dict) -> None:
+    async with _pool.acquire() as c:
+        await c.execute("INSERT INTO city_guides (name, season, data) VALUES ($1, $2, $3::jsonb) "
+                        "ON CONFLICT (name, season) DO UPDATE SET data=EXCLUDED.data, created_at=now()", name, season,
+                        json.dumps(data, ensure_ascii=False))
 
 
 async def get_data(owner: str, k: str) -> Optional[Any]:
