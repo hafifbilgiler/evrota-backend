@@ -248,6 +248,7 @@ def _charge_minutes(v: dict, kw: int, from_pct: float, to_pct: float) -> int:
 
 STOP_OVERHEAD_MIN = 6        # park, bağlanma, ödeme
 SHORT_STOP_MIN = 12          # bundan kısa şarj için durmak sürücüye anlamsız gelir (seçimde ceza, süreye eklenmez)
+OTHER_FIRM_MIN = 60          # seçilen firmayla yol bitmiyorsa her yabancı durağın cezası: yalnızca gerçekten gerekince girer
 EXTRA_STOP_MIN = 3           # süreler yakınsa daha az duraklı plan seçilsin
 DETOUR_MIN_PER_KM = 3        # rotadan sapma (gidiş + dönüş, şehir içi hız)
 BUSY_PENALTY_MIN = 8         # anlık doluysa bekleme ihtimali
@@ -333,6 +334,9 @@ def _prices() -> tuple:
     for o in ch.get("operators") or []:
         if o.get("name") and isinstance(o.get("dcTlKwh"), (int, float)):
             ops[o["name"].lower()] = float(o["dcTlKwh"])
+            known = places.operator_of(o["name"])               # "Aksa Şarj" tarifesi "Aksa" istasyonuna da uysun
+            if known != "Diğer":
+                ops.setdefault(known.lower(), float(o["dcTlKwh"]))
     avg = ch.get("dcAvgTlKwh")
     return ops, (float(avg) if isinstance(avg, (int, float)) else None)
 
@@ -342,7 +346,7 @@ def _compatible(s: dict) -> bool:
 
 
 def _optimal(v: dict, stations: list, total: float, start_soc: float, reserve: float, final: float,
-             cap: float, energy, breaks: Optional[list] = None, drive_min=None) -> Optional[list]:
+             cap: float, energy, breaks: Optional[list] = None, drive_min=None, prefs: Optional[set] = None) -> Optional[list]:
     """
     En kısa toplam süreli durak dizisi (etiketli en iyi yol araması). energy(a_km, b_km) -> gereken % batarya.
     Dönüş: [(istasyon, varış %, çıkış %)] ya da yol yoksa None. Durak yoksa [].
@@ -411,6 +415,7 @@ def _optimal(v: dict, stations: list, total: float, start_soc: float, reserve: f
             pruned += kept[:per]
         labels[j] = pruned
         kj = nodes[j]["routeKm"]
+        other = OTHER_FIRM_MIN if j and prefs and nodes[j].get("operator") not in prefs else 0
         for li, (arr, cost, _, _, _, mask, _, pref) in enumerate(labels[j]):
             top = arr if j == 0 else max(arr, cap)
             bits = wins_at(drive_min(kj) + cost, mask) if (j and breaks) else 0
@@ -438,10 +443,10 @@ def _optimal(v: dict, stations: list, total: float, start_soc: float, reserve: f
                         continue
                     base = stop_cost(j, arr, dep)
                     short = max(0, SHORT_STOP_MIN - _charge_minutes(v, nodes[j]["maxKw"], arr, dep))
-                    labels[k].append((dep - e, cost + base, j, li, dep, mask, 0, pref + EXTRA_STOP_MIN + short))
+                    labels[k].append((dep - e, cost + base, j, li, dep, mask, 0, pref + EXTRA_STOP_MIN + short + other))
                     if bits:
                         extra = max(0.0, dwell - _charge_minutes(v, nodes[j]["maxKw"], arr, dep))
-                        labels[k].append((dep - e, cost + base + extra, j, li, dep, mask | bits, bits, pref + EXTRA_STOP_MIN))
+                        labels[k].append((dep - e, cost + base + extra, j, li, dep, mask | bits, bits, pref + EXTRA_STOP_MIN + other))
     if not labels[n_end]:
         return None
 
@@ -685,12 +690,10 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
                            float(reserve), float(final), cap, energy, windows, drive_min)
         except Exception as e:
             log.warning("Firma tercihli eniyileme hatası: %s", e)
-        if opt is None:
-            warnings.append("Seçtiğin firmalarla bu rota tamamlanamıyor; diğer firmaların istasyonları da kullanıldı")
     try:
         if opt is None:
             opt = _optimal(v, stations, total, float(start_soc), float(reserve), float(final), cap, energy,
-                           windows, drive_min)
+                           windows, drive_min, prefs)
     except Exception as e:
         log.warning("Durak eniyileme hatası: %s", e)
     if opt is not None:
@@ -737,6 +740,13 @@ async def plan(device: str, origin: dict, dest: dict, vehicle_id: Optional[str],
             "arriveSoc": round(arrive), "departSoc": round(target), "chargeMin": mins,
             "kwh": round((target - arrive) * kwh_per_pct, 1)})
         pos, soc = best["routeKm"], target
+
+    if prefs:
+        out = sorted({s["operator"] for s in stops if s["operator"] not in prefs})
+        n = sum(s["operator"] not in prefs for s in stops)
+        if n:
+            warnings.append(f"Seçtiğin firmayla yol tamamlanmıyor, {n} durak başka firmadan: " +
+                            ", ".join("diğer firmalar" if x == "Diğer" else x for x in out))
 
     arrive_dest = soc - energy(pos, total)
     # Zaman çizelgesi: her durağa varış / çıkış saati, molalar (şarj sürerken verilen namaz, yemek, dinlenme)

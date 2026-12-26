@@ -35,10 +35,12 @@ KEEP_MIN = {"yemek": 15, "kahve": 8, "gez": 8, "cocuk": 8}         # dönüş he
 SEARCH_TYPES = ["restaurant", "cafe", "coffee_shop", "bakery", "museum", "tourist_attraction", "historical_landmark", "park", "playground"]
 _KIND = {
     "cocuk": {"playground", "amusement_center", "amusement_park", "children_store", "zoo", "aquarium"},
-    "kahve": {"cafe", "coffee_shop", "bakery", "tea_house", "ice_cream_shop", "dessert_shop", "dessert_restaurant", "confectionery"},
+    "kahve": {"cafe", "coffee_shop", "bakery", "tea_house", "ice_cream_shop", "dessert_shop", "dessert_restaurant", "confectionery",
+              "pastry_shop", "cake_shop", "donut_shop", "chocolate_shop", "juice_shop", "coffee_stand"},
     "gez": {"museum", "tourist_attraction", "historical_landmark", "historical_place", "park", "monument", "art_gallery", "garden",
             "botanical_garden", "city_park", "national_park", "observation_deck", "plaza", "mosque", "castle", "market"},
 }
+_FOOD = {"meal_takeaway", "food_court", "diner", "kebab_shop", "steak_house", "cafeteria", "bistro", "bar_and_grill", "sandwich_shop", "deli"}
 _LABEL = {"yemek": "Lokanta", "kahve": "Kafe", "gez": "Gezilecek yer", "cocuk": "Çocuklara uygun"}
 
 
@@ -48,7 +50,7 @@ def kind_of(primary: Optional[str], types: list) -> Optional[str]:
         for k, s in _KIND.items():
             if t in s:
                 return k
-        if t == "restaurant" or t.endswith("_restaurant") or t in ("meal_takeaway", "food_court", "diner"):
+        if t == "restaurant" or t.endswith("_restaurant") or t in _FOOD:
             return "yemek"
     return None
 
@@ -86,6 +88,8 @@ async def _search(lat: float, lng: float) -> Optional[list]:
     hit = await cache.get_json(ck)
     if hit is not None:
         return hit
+    if await cache.get_json(ck + ":x"):          # az önce hata verdi; uygulama 4 saniyede bir sorarken günlük hak bitmesin
+        return None
     if await cache.incr(f"molacap:{time.strftime('%Y%m%d', time.gmtime())}", 180000) > config.MOLA_DAILY_CAP:
         return None
     body = {"includedTypes": SEARCH_TYPES, "maxResultCount": 20, "rankPreference": "POPULARITY", "languageCode": "tr", "regionCode": "TR",
@@ -95,14 +99,17 @@ async def _search(lat: float, lng: float) -> Optional[list]:
             r = await client.post("https://places.googleapis.com/v1/places:searchNearby", json=body,
                                   headers={"X-Goog-Api-Key": config.GOOGLE_PLACES_API_KEY,
                                            "X-Goog-FieldMask": "places.displayName,places.location,places.primaryType,places.types,"
-                                                               "places.primaryTypeDisplayName,places.googleMapsUri"})
+                                                               "places.primaryTypeDisplayName,places.googleMapsUri,places.businessStatus"})
         if r.status_code != 200:
             log.warning("Mola araması HTTP %s: %s", r.status_code, r.text[:200])
+            await cache.set_json(ck + ":x", 1, 45)
             return None
         out, seen = [], set()
         for p in r.json().get("places") or []:
             name, loc = (p.get("displayName") or {}).get("text"), p.get("location") or {}
             k = kind_of(p.get("primaryType"), p.get("types") or [])
+            if str(p.get("businessStatus") or "").startswith("CLOSED"):          # kapanmış ya da geçici kapalı
+                continue
             if not name or not k or loc.get("latitude") is None or name.lower() in seen:
                 continue
             seen.add(name.lower())
@@ -111,6 +118,7 @@ async def _search(lat: float, lng: float) -> Optional[list]:
                         "lat": loc["latitude"], "lng": loc["longitude"], "harita": p.get("googleMapsUri") or ""})
     except Exception as e:
         log.warning("Mola araması hatası: %s", e)
+        await cache.set_json(ck + ":x", 1, 45)
         return None
     await cache.set_json(ck, out, config.MOLA_TTL)
     return out
@@ -118,7 +126,7 @@ async def _search(lat: float, lng: float) -> Optional[list]:
 
 async def mola(lat: float, lng: float, il: Optional[str], dk: int, premium: bool) -> dict:
     il = iller.canonical(il) or iller.at(lat, lng)
-    found, c = await asyncio.gather(_search(lat, lng), rehber(il))
+    found, c = await asyncio.gather(_search(lat, lng), rehber(il, 2.0))      # yakındaki yerler şehir rehberini beklemesin
     yerler, kilitli = split(found or [], dk, premium)
     return {"dk": dk, "il": il, "meshur": (c or {}).get("lezzet") or [], "ildeGez": [_seen(x) for x in (c or {}).get("gez") or []],
             "yerler": yerler, "kilitli": kilitli, "premium": premium,
