@@ -52,13 +52,13 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from . import agent, auth, cache, campaign, config, crowd, db, epdk, google_auth, grid, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, slackbot, trip_cost, usage, watch
+from . import agent, auth, bekleme, cache, campaign, config, crowd, db, epdk, google_auth, grid, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, route_planner, slack, slackbot, trip_cost, usage, watch
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.31.1"
+VERSION = "0.31.2"
 
 
 @asynccontextmanager
@@ -71,7 +71,9 @@ async def lifespan(_: FastAPI):
     slack_task = asyncio.create_task(slackbot.loop())   # Slack'ten destek cevabı (ayarlıysa)
     epdk_task = asyncio.create_task(epdk.loop())         # EPDK resmi istasyon kataloğu (gecede bir)
     price_task = asyncio.create_task(trip_cost.loop())   # akaryakıt ve köprü fiyatları (günde / haftada bir)
+    wait_task = asyncio.create_task(bekleme.loop())      # bekleme (işgaliye) ücretleri: ayda bir kontrol
     yield
+    wait_task.cancel()
     price_task.cancel()
     watcher.cancel()
     slack_task.cancel()
@@ -211,7 +213,7 @@ async def prices(_: str = Depends(auth.require_device)):
     data = await trip_cost.merged_prices()
     if not data:
         raise HTTPException(503, "Fiyat bilgisi henüz tanımlı değil")
-    return data
+    return {**data, "bekleme": bekleme.table()}
 
 
 # ── Mağaza ─────────────────────────────────────────────────────
@@ -881,6 +883,8 @@ async def route_plan(body: RouteIn, request: Request, device: str = Depends(auth
     except Exception as e:
         log.warning("Yol masrafı eklenemedi: %s", e)
         res["masraf"] = None
+    for s in res["stops"]:                  # şarj bitip araç çekilmezse firmanın kestiği ücret (bilinmiyorsa null)
+        s["bekleme"] = bekleme.for_station(s.get("operator"), s.get("name"), dc=(s.get("maxKw") or 0) > 22)
     return res
 
 

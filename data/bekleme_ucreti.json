@@ -1,0 +1,62 @@
+{
+  "guncelleme": "2026-12-26",
+  "aciklama": "Şarj bitip araç çekilmeyince kesilen ücret. Yalnızca firmanın kendi sayfasından okunan rakamlar yazılır. ilk: ücretsiz süre bitince kesilen ilk tutar (birim dakika ise dakika ücreti). Tutarların toplanıp toplanmadığı belli olmayan firmada yalnızca ilk kademe yazılır.",
+  "firmalar": {
+    "ZES": {
+      "eslesme": ["zes"], "tarih": "2026-12-26", "kaynak": "https://zes.net/tr/fiyatlandirma",
+      "dc": {"ucretsizDk": 15, "birim": "kademe", "ilk": 150, "kademeler": [[15, "15 dk sonra 150 ₺"], [30, "30 dk sonra 300 ₺"], [45, "45 dk sonra 450 ₺"], [60, "60 dk sonra 500 ₺"]]},
+      "ac": {"ucretsizDk": 15, "birim": "kademe", "ilk": 150, "kademeler": [[15, "15 dk sonra 150 ₺"], [30, "30 dk sonra 300 ₺"], [45, "45 dk sonra 450 ₺"], [60, "60 dk sonra 500 ₺"]]},
+      "not": "Tutarlar toplamdır, üst üste eklenmez."
+    },
+    "Eşarj": {
+      "eslesme": ["eşarj", "esarj", "e-şarj"], "tarih": "2026-12-26", "kaynak": "https://esarj.com/fiyatlandirma",
+      "dc": {"ucretsizDk": 15, "birim": "kademe", "ilk": 150, "kademeler": [[15, "15 dk sonra 150 ₺"], [30, "30 dk sonra 250 ₺"], [45, "45 dk sonra 400 ₺"], [60, "60 dk sonra 600 ₺"], [120, "2 saat sonra 700 ₺, sonra her saat 100 ₺ daha (en çok 2.800 ₺)"]]},
+      "ac": {"ucretsizDk": 15, "birim": "kademe", "ilk": 100, "kademeler": [[15, "15 dk sonra 100 ₺"], [30, "30 dk sonra 150 ₺"], [45, "45 dk sonra 200 ₺"], [60, "60 dk sonra 300 ₺"], [120, "2 saat sonra 400 ₺, sonra her saat 100 ₺ daha (en çok 2.500 ₺)"]]},
+      "not": "Tutarlar toplamdır, üst üste eklenmez."
+    },
+    "Tesla": {
+      "eslesme": ["tesla", "supercharger"], "tarih": "2026-12-26", "kaynak": "https://www.tesla.com/tr_tr/support/charging/supercharger/fees",
+      "dc": {"ucretsizDk": 5, "birim": "dakika", "ilk": 10, "kademeler": [[5, "5 dk içinde çekmezsen dakikası 10 ₺"], [5, "İstasyon tamamen doluysa dakikası 20 ₺"]]},
+      "ac": null,
+      "not": "İstasyonun yarısından azı doluysa bekleme ücreti alınmaz."
+    },
+    "Voltrun": {
+      "eslesme": ["voltrun"], "tarih": "2026-12-26", "kaynak": "https://www.voltrun.com/voltrun-uyelik-tarife/",
+      "dc": {"ucretsizDk": 10, "birim": "dakika", "ilk": 5, "kademeler": [[10, "10 dk sonra dakikası 5 ₺"]]},
+      "ac": {"ucretsizDk": 10, "birim": "dakika", "ilk": 1.5, "kademeler": [[10, "10 dk sonra dakikası 1,50 ₺"]]},
+      "not": "İstasyona göre değişebilir, Voltrun haritasında yazar."
+    },
+    "Beefull": {
+      "eslesme": ["beefull"], "tarih": "2026-12-26", "kaynak": "https://beefull.com/tarifeler/elektrikli-arac-tarifesi/",
+      "dc": {"ucretsizDk": 15, "birim": "kademe", "ilk": 150, "kademeler": [[15, "15 dk sonra 150 ₺, bekledikçe artar"]]},
+      "ac": {"ucretsizDk": 60, "birim": "kademe", "ilk": 150, "kademeler": [[60, "60 dk sonra 150 ₺, bekledikçe artar"]]},
+      "not": ""
+    },
+    "Aksa": {
+      "eslesme": ["aksa şarj", "aksa sarj", "aksaşarj"], "tarih": "2026-12-26", "kaynak": "https://www.aksasarj.com.tr/tr/ucretler",
+      "dc": {"ucretsizDk": 15, "birim": "dakika", "ilk": 10, "kademeler": [[15, "15 dk sonra dakikası 10 ₺"]]},
+      "ac": null,
+      "not": ""
+    },
+    "D-Charge": {
+      "eslesme": ["d-charge", "dcharge", "d charge"], "tarih": "2026-12-26", "kaynak": "https://dcharge.com.tr/tarifeler",
+      "dc": {"ucretsizDk": 15, "birim": "kademe", "ilk": 150, "kademeler": [[15, "15 dk sonra her 15 dk için 150 ₺"], [60, "En fazla 60 dakika ücretlendirilir"]]},
+      "ac": {"ucretsizDk": 15, "birim": "kademe", "ilk": 150, "kademeler": [[15, "15 dk sonra her 15 dk için 150 ₺"], [60, "En fazla 60 dakika ücretlendirilir"]]},
+      "not": ""
+    },
+    "EVC Charge": {
+      "eslesme": ["evc charge", "evccharge"], "tarih": "2026-12-26", "kaynak": "https://evccharge.com/",
+      "dc": {"ucretsizDk": 15, "birim": "dakika", "ilk": 5, "kademeler": [[15, "15 dk'yı aşarsan şarjın bittiği andan itibaren dakikası 5 ₺ (en çok 600 ₺)"]]},
+      "ac": {"ucretsizDk": 15, "birim": "dakika", "ilk": 2, "kademeler": [[15, "15 dk'yı aşarsan şarjın bittiği andan itibaren dakikası 2 ₺ (en çok 600 ₺)"]]},
+      "not": ""
+    },
+    "Astor": {
+      "eslesme": ["astor"], "tarih": "2026-12-26", "kaynak": "https://www.astorsarj.com.tr/faq.html", "dc": null, "ac": null,
+      "not": "Astor, belirlediği süre dolunca dakika başına ücret alıyor. Süre ve tutar Astor Şarj uygulamasında yazar."
+    },
+    "Kalyon": {
+      "eslesme": ["oncharge", "kalyon"], "tarih": "2026-12-26", "kaynak": "https://oncharge.com.tr/fiyatlar", "dc": null, "ac": null,
+      "not": "Oncharge, şu an bekleme ücreti almadığını yazıyor. Değişebilir, uygulamasından bak."
+    }
+  }
+}

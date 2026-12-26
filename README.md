@@ -96,6 +96,12 @@ uçak bileti şehir çifti sorulunca alınır (2 gün önbellek, günde en fazla
 site aynı fiyatı verirse kullanılır; %10'dan büyük değişim ikinci sorguda da aynı çıkarsa yayına girer ve Slack'e yazılır.
 Kapatmak için `LIVE_PRICES=false`. Sınama: `kubectl -n evrota exec deploy/evrota-api -- python -m app.trip_cost`
 
+## Bekleme ücreti
+
+`data/bekleme_ucreti.json`: şarj bitip araç çekilmeyince firmanın kestiği ücret, firmanın kendi sayfasından kaynak ve tarihle. Rota
+duraklarında ve `/prices` cevabında döner. Ayda bir aranır; iki site ve iki ayrı sorgu aynı yeni rakamı söylerse ilk kademe değişir
+ve Slack'e yazılır, ara kademeler dosyada elle güncellenir. Sınama: `kubectl -n evrota exec deploy/evrota-api -- python -m app.bekleme ZES`
+
 ## Haberler
 
 `evrota-news` CronJob'ı saatte bir `k8s/21-configmap-news.yaml` içindeki RSS akışlarını tarar:
