@@ -5,7 +5,7 @@ Mola: durak başına tek Google Places çağrısı (Nearby Search Pro). Günde e
 hata olursa liste boş döner, ekranın "ile gelmişken" bölümü yine dolu olur.
 Şehir: elle hazırlanmış dosya YOK. Bir şehre ilk rota çizilince Gemini rehberi yazar, her yer Google Haritalar'da aranır; o ilde
 bulunmayan yer atılır. Sonuç mevsim başına bir kez üretilir, sonra herkese önbellekten gider.
-Maliyet: yer araması "IDs Only" (ücretsiz, sınırsız), il kontrolü Place Details Essentials (ayda 10.000 ücretsiz). Gemini'de Google
+Maliyet: yer araması "IDs Only" (ücretsiz, sınırsız), il ve kapalı mı kontrolü Place Details Pro (ayda 5.000 ücretsiz, şehir başına ~15). Gemini'de Google
 araması bilerek açılmadı: o sonuçların saklanıp başka kullanıcıya gösterilmesine Google izin vermiyor, her açılışta sormak gerekirdi.
 Premium kilidi burada: ücretsiz kullanıcıya kilitli yerin adı ve gün planı hiç gönderilmez.
 
@@ -142,7 +142,10 @@ TATIL = {
     "Uludağ": ("Bursa", 40.107, 29.130, 8),
 }
 MAX_KM = 45                       # bir günün yerleri birbirine en fazla bu kadar uzak
-KEEP_DAYS = 300                   # mevsim başına bir kez üretilir; bir sonraki yıl yenilenir
+KEEP_DAYS = 90                    # kapanan yer rehberde uzun süre kalmasın
+SURUM = 2                         # kurallar değişince artır: eski rehberler kullanılmaz, yeniden yazılır
+# Kapalı olduğu haberlerden bilinen yerler (norm ile yazılır); açılınca sil
+KAPALI = {"antalya muzesi", "antalya arkeoloji muzesi"}          # 2025'te yıkıldı, yenisi yapılıyor
 WAIT = 12.0                       # uygulama en fazla bu kadar bekler; bitmezse "hazirlaniyor" döner, arama arkada sürer
 _running: dict = {}
 _BAD = re.compile(r"[→·≈*]|₺|\bTL\b|\bücretsiz\b|\bbedava\b|\d{1,2}[:.]\d{2}", re.I)
@@ -151,7 +154,8 @@ _SIGHT = {"tourist_attraction", "museum", "park", "historical_landmark", "histor
           "national_park", "zoo", "aquarium", "amusement_park", "beach", "garden", "market"}
 
 PROMPT = """Bir elektrikli araç uygulamasının "Varış Rehberi" ekranını yazıyorsun. Kullanıcı arabasıyla {yer} şehrine varıyor.
-Mevsim: {mevsim}. Dil: sıcak, eğlenceli, kısa Türkçe; bir arkadaşın önerir gibi. Reklam dili yok, emoji yok.
+Mevsim: {mevsim}. Dil: sıcak, eğlenceli, kısa Türkçe; bir arkadaşın önerir gibi. Okuyana "sen" de:
+"gez", "izle", "gör", "dene". "Gezin", "izleyin", "görün" yazma. Reklam dili yok, emoji yok.
 
 Yaz:
 - sahne: şehri en iyi anlatan manzara, şunlardan biri: {sahneler}
@@ -163,13 +167,14 @@ Yaz:
 Kurallar:
 - Yalnızca gerçekten var olduğundan emin olduğun, {il} ili sınırları içindeki yerler. Haritada aranınca bulunacak bilinen adını yaz.
 - Restoran, kafe, otel, mağaza, etkinlik adı verme. Kalıcı yerler: müze, kale, park, şelale, sahil, tarihi çarşı, köy.
+- Yıkılmış, kapatılmış, restorasyonda ya da yeniden yapılmakta olan yeri yazma. Açık olduğundan emin değilsen başka yer seç.
 - not: tek cümle, en fazla 80 karakter; o yere özel somut bir şey söylesin (ne görürsün, neden güzel). Tarih, rakam ve efsane uydurma.
 - Fiyat, açılış saati, "ücretsiz" yazma. {mevsimkural}
 JSON: {{"sahne":"","lezzet":[{{"ad":"","not":"","tur":""}}],"gez":[{{"ad":"","not":""}}],
 "plan":{{"cocuklu":[{{"saat":"10:00","ad":"","not":""}}],"iki":[],"doga":[]}}}}"""
 
 CHECK = """Aşağıdaki liste {yer} ({il}) için yazılmış bir şehir rehberinden. Türkiye'yi iyi bilen titiz bir editör gibi oku.
-Şu maddelerin adını "yanlis" listesine yaz: {yer} ile ilgisi olmayan ya da başka şehrin ünlü yemeği; o ilde olmayan yer; notu
+Şu maddelerin adını "yanlis" listesine yaz: {yer} ile ilgisi olmayan ya da başka şehrin ünlü yemeği; o ilde olmayan yer; yıkılmış, kapalı ya da restorasyondaki yer; notu
 yanlış ya da emin olamadığın bilgi içeren madde. Doğru olanları yazma. JSON: {{"yanlis":["ad"]}}
 
 {liste}"""
@@ -181,6 +186,10 @@ def _seen(x: dict) -> dict:
 
 def season(month: Optional[int] = None) -> str:
     return "kis" if (month or datetime.now(TR).month) in (11, 12, 1, 2, 3) else "yaz"
+
+
+def _key(name: str, mevsim: str) -> str:
+    return f"sehir{SURUM}:{name}:{mevsim}"
 
 
 def guide_name(il: Optional[str], lat: Optional[float] = None, lng: Optional[float] = None) -> Optional[str]:
@@ -216,11 +225,13 @@ async def _find(client, name: str, yer: str, il: str) -> Optional[dict]:
     pid = ((r.json().get("places") or [{}])[0]).get("id")
     if not pid:
         return None
-    r = await client.get(f"https://places.googleapis.com/v1/places/{pid}", headers={**key, "X-Goog-FieldMask": "location,types"})
+    r = await client.get(f"https://places.googleapis.com/v1/places/{pid}", headers={**key, "X-Goog-FieldMask": "location,types,businessStatus"})
     if r.status_code != 200:
         raise RuntimeError(f"Yer kontrolü HTTP {r.status_code}: {r.text[:200]}")
     d = r.json()
     loc, types = d.get("location") or {}, set(d.get("types") or [])
+    if str(d.get("businessStatus") or "").startswith("CLOSED"):          # yıkılmış, kapanmış ya da geçici kapalı
+        return None
     if loc.get("latitude") is None or iller.distance_km(il, loc["latitude"], loc["longitude"]) > 5:
         return None
     if types & {"administrative_area_level_1", "country"}:          # bulamayınca ilin kendisini döndürmüş
@@ -232,7 +243,7 @@ async def _find(client, name: str, yer: str, il: str) -> Optional[dict]:
 
 def _ok(x, wrong: set) -> bool:
     return (isinstance(x, dict) and isinstance(x.get("ad"), str) and isinstance(x.get("not"), str) and 1 < len(x["ad"].strip()) <= 60
-            and 5 < len(x["not"].strip()) <= 110 and not _BAD.search(x["ad"] + " " + x["not"]) and iller.norm(x["ad"]) not in wrong)
+            and 5 < len(x["not"].strip()) <= 110 and not _BAD.search(x["ad"] + " " + x["not"]) and iller.norm(x["ad"]) not in wrong | KAPALI)
 
 
 def _day(rows: list, found: dict) -> list:
@@ -296,7 +307,7 @@ async def _make(name: str, mevsim: str) -> Optional[dict]:
 
 
 async def _create(name: str, mevsim: str) -> Optional[dict]:
-    r, ck, held = cache.client(), f"sehir:{name}:{mevsim}", False
+    r, ck, held = cache.client(), _key(name, mevsim), False
     try:
         # Birden çok sunucu kopyası aynı şehri aynı anda üretmesin; başarısız denemeden sonra da kısa süre beklenir
         if not await r.set(f"sehir:lock:{name}:{mevsim}", "1", nx=True, ex=900):
@@ -312,7 +323,7 @@ async def _create(name: str, mevsim: str) -> Optional[dict]:
         out = await _make(name, mevsim)
         if out:
             if db.ready():
-                await db.put_guide(name, mevsim, out)      # Redis yeniden başlayınca silinir, asıl kayıt veritabanında
+                await db.put_guide(name, f"{mevsim}{SURUM}", out)      # Redis yeniden başlayınca silinir, asıl kayıt veritabanında
             await cache.set_json(ck, out, 86400)
         return out
     except Exception as e:
@@ -330,11 +341,11 @@ def running(name: str) -> bool:
 async def cached(name: Optional[str]) -> Optional[dict]:
     if not name:
         return None
-    ck = f"sehir:{name}:{season()}"
+    ck = _key(name, season())
     hit = await cache.get_json(ck)
     if hit is None and db.ready():
         try:
-            hit = await db.get_guide(name, season(), KEEP_DAYS)
+            hit = await db.get_guide(name, f"{season()}{SURUM}", KEEP_DAYS)
         except Exception as e:
             log.warning("Şehir rehberi okunamadı: %s", e)
         if hit:
@@ -393,7 +404,7 @@ async def _main(names: list, fresh: bool) -> int:
     bad = 0
     for n in names:
         if fresh:
-            await cache.client().delete(f"sehir:{n}:{season()}", f"sehir:lock:{n}:{season()}")
+            await cache.client().delete(_key(n, season()), f"sehir:lock:{n}:{season()}")
         c = await (_create(n, season()) if fresh else rehber(n, 180))
         bad += not c
         print(json.dumps({n: c}, ensure_ascii=False, indent=1))

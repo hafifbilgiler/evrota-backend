@@ -100,5 +100,31 @@ def test_free_user_gets_no_plan(redis, monkeypatch):
 
 def test_not_enough_verified_is_not_published(redis, monkeypatch):
     d, _ = run(redis, monkeypatch, True, wrong=("Adana kebabı", "Piyaz"))
-    assert d["durum"] == "yok" and not any(k.startswith("sehir:Antalya") for k in redis.d)
+    assert d["durum"] == "yok" and not any(k.startswith(rehber._key("Antalya", "")) for k in redis.d)
     assert asyncio.run(rehber.sehir("Paris", True)) is None
+
+
+def test_closed_place_is_dropped(monkeypatch):
+    class Res:
+        status_code, text = 200, ""
+
+        def __init__(self, d):
+            self.d = d
+
+        def json(self):
+            return self.d
+
+    class Client:
+        def __init__(self, status):
+            self.status = status
+
+        async def post(self, *a, **k):
+            return Res({"places": [{"id": "p1"}]})
+
+        async def get(self, *a, **k):
+            assert "businessStatus" in k["headers"]["X-Goog-FieldMask"]
+            return Res({"location": {"latitude": 36.884, "longitude": 30.705}, "types": ["museum"], **({"businessStatus": self.status} if self.status else {})})
+    find = lambda s: asyncio.run(rehber._find(Client(s), "Müze", "Antalya", "Antalya"))
+    assert find("CLOSED_PERMANENTLY") is None and find("CLOSED_TEMPORARILY") is None
+    assert find("OPERATIONAL")["id"] == "p1" and find(None)["id"] == "p1"        # kale, şelale gibi yerlerde durum gelmeyebilir
+    assert not rehber._ok({"ad": "Antalya Müzesi", "not": "Roma heykellerini gör"}, set())
