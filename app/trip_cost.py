@@ -5,7 +5,7 @@ Güncel fiyatlar Gemini + Google Search ile gelir, ama kullanıcı başına değ
   - Akaryakıt (benzin, motorin): günde bir kez.  - Köprü ücretleri: haftada bir kez.
   - Uçak bileti: şehir çifti ilk sorulduğunda, sonra FLIGHT_TTL boyunca herkese önbellekten; günlük üst sınır var.
 Aramanın getirdiği rakam doğrudan kullanılmaz:
-  1) Gemini gerçekten arama yapmış olmalı (kaynak listesi boşsa reddedilir).
+  1) Gemini gerçekten arama yapmış olmalı; arama yazısında geçmeyen rakam silinir.
   2) Birbirini tutan en az iki ayrı site gerekir; eski fiyat gösteren site azınlıkta kalıp elenir.
   3) Kayıtlı fiyattan JUMP kadar saparsa hemen yazılmaz; sonraki sorguda da aynı çıkarsa kabul edilir, Slack'e haber verilir.
   Şüphede kalınırsa son doğru fiyat tarihiyle birlikte kalır. Hiç fiyat yoksa alan null döner, uygulama satırı göstermez.
@@ -115,31 +115,77 @@ def _extract(text: str) -> Optional[dict]:
     return None
 
 
+async def _generate(client, model: str, body: dict) -> Optional[dict]:
+    r = await client.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                          headers={"x-goog-api-key": config.GEMINI_API_KEY}, json=body)
+    if r.status_code != 200:
+        log.warning("Fiyat araması HTTP %s (%s): %s", r.status_code, model, r.text[:200])
+        return None
+    return (r.json().get("candidates") or [{}])[0]
+
+
+def _text(cand: dict) -> str:
+    return "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts") or [] if not p.get("thought")).strip()
+
+
+def _searched(cand: dict) -> bool:
+    """Google araması gerçekten yapıldı mı (kaynak listesi ya da dolu arama sorgusu)."""
+    m = cand.get("groundingMetadata") or {}
+    return bool(m.get("groundingChunks")) or any(str(q).strip() for q in m.get("webSearchQueries") or [])
+
+
+def _only_seen(v, seen: set):
+    """Arama yazısında geçmeyen rakamları siler (biçime çevirirken eklenmiş olabilir)."""
+    if isinstance(v, dict):
+        return {k: v[k] if k in ("site", "tarih") else _only_seen(v[k], seen) for k in v}
+    if isinstance(v, list):
+        return [_only_seen(x, seen) for x in v]
+    return v if isinstance(v, bool) or _num(v) in seen else None
+
+
 async def _ask(question: str, shape: str) -> Optional[dict]:
-    """Tek arama. Arama yapılmadan (hafızadan) verilen cevap kabul edilmez."""
+    """
+    İki adım: (1) Google aramasıyla düz yazı cevap, (2) aramasız çağrıyla yazının JSON'a çevrilmesi.
+    Tek adımda JSON istenince Gemini aramayı ya da kaynak listesini sessizce bırakabiliyor.
+    Arama yapılmadan (hafızadan) verilen cevap kabul edilmez; sırayla daha çok düşünme ve ikinci model denenir.
+    """
     if not config.GEMINI_API_KEY:
         return None
-    today = datetime.now(TR).strftime("%Y-%m-%d")
-    body = {"systemInstruction": {"parts": [{"text":
-                f"Bugün {today}. Google'da ara ve sadece bulduğun sayfalarda yazan rakamları ver. Hafızandan rakam yazma, "
-                "tahmin etme, ortalama alma. Her satır ayrı bir site olsun. tarih: o sayfadaki fiyatın geçerli olduğu ya da "
-                "haberin yayımlandığı gün; sayfada yoksa null. Bulamadığın alanı null bırak. "
-                "Cevabın sadece şu biçimde JSON olsun, başka hiçbir şey yazma: " + shape}]},
-            "contents": [{"role": "user", "parts": [{"text": question}]}],
-            "tools": [{"google_search": {}}],
-            "generationConfig": config.gemini_config(config.PRICE_GEMINI_MODEL, 0.0, 4000)}
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{config.PRICE_GEMINI_MODEL}:generateContent"
+    today = datetime.now(TR).strftime("%d.%m.%Y")
+    system = (f"Bugün {today}. Bu soruyu hafızandan cevaplayamazsın, fiyatlar her gün değişiyor: mutlaka Google'da ara. Sadece bulduğun "
+              "sayfalarda yazan rakamları ver, tahmin etme, ortalama alma. Her site için ayrı bir madde yaz: sitenin adresi, fiyatın "
+              "geçerli olduğu ya da haberin yayımlandığı tarih (sayfada yoksa 'tarih yok'), sonra rakamlar. Bulamadığını 'yok' yaz.")
+    tries = [(config.PRICE_GEMINI_MODEL, "low"), (config.PRICE_GEMINI_MODEL, "medium")]
+    if config.AGENT_GEMINI_MODEL != config.PRICE_GEMINI_MODEL:
+        tries.append((config.AGENT_GEMINI_MODEL, "low"))
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=5.0)) as client:
-            r = await client.post(url, headers={"x-goog-api-key": config.GEMINI_API_KEY}, json=body)
-        if r.status_code != 200:
-            log.warning("Fiyat araması HTTP %s: %s", r.status_code, r.text[:200])
-            return None
-        cand = (r.json().get("candidates") or [{}])[0]
-        if not (cand.get("groundingMetadata") or {}).get("groundingChunks"):
-            log.warning("Fiyat araması reddedildi: cevapta kaynak yok")
-            return None
-        return _extract("".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts") or [] if not p.get("thought")))
+            text = ""
+            for model, think in tries:
+                gen = config.gemini_config(model, 0.2, 4000)
+                if "thinkingLevel" in gen["thinkingConfig"]:
+                    gen["thinkingConfig"] = {"thinkingLevel": think}
+                cand = await _generate(client, model, {
+                    "systemInstruction": {"parts": [{"text": system}]},
+                    "contents": [{"role": "user", "parts": [{"text": question}]}],
+                    "tools": [{"google_search": {}}], "generationConfig": gen})
+                if cand and _searched(cand) and _text(cand):
+                    text = _text(cand)
+                    break
+                if cand is not None:
+                    log.warning("Fiyat araması kabul edilmedi (%s, %s): bitiş %s, kaynak bilgisi %s, yazı: %s", model, think,
+                                cand.get("finishReason"), sorted((cand.get("groundingMetadata") or {}).keys()), _text(cand)[:160])
+            if not text:
+                return None
+            log.info("Arama cevabı: %s", text[:600])
+            cand = await _generate(client, config.PRICE_GEMINI_MODEL, {
+                "systemInstruction": {"parts": [{"text":
+                    f"Bugün {today}. Verilen yazıdaki bilgileri aynen şu JSON biçimine çevir, yazıda olmayan hiçbir şey ekleme, bulunmayan "
+                    "alana null yaz. Her site ayrı satır. tarih YYYY-AA-GG olsun. Rakamlar ondalık noktalı sayı olsun: " + shape}]},
+                "contents": [{"role": "user", "parts": [{"text": text[:6000]}]}],
+                "generationConfig": config.gemini_config(config.PRICE_GEMINI_MODEL, 0.0, 3000, json_mode=True)})
+        d = _extract(_text(cand or {}))
+        return _only_seen(d, {_num(n) for n in re.findall(r"\d+(?:[.,]\d+)*", text)}) if d else None
     except Exception as e:
         log.warning("Fiyat araması hatası: %s", e)
         return None
@@ -344,7 +390,7 @@ async def _fetch_flight(a: str, b: str) -> dict:
         return none
     d = await _ask(f"{a} {b} arası aktarmasız uçak bileti, önümüzdeki 30 gün içinde kişi başı tek yön en ucuz fiyat kaç TL? "
                    "Bilet sitelerine bak (enuygun, turna, obilet, Google Uçuşlar, havayolları). Aktarmalı ve gidiş dönüş fiyatını yazma. "
-                   "Bu iki şehir arasında aktarmasız sefer yoksa aktarmasiz alanını false yap.",
+                   "Bu iki şehir arasında aktarmasız sefer olup olmadığını da açıkça yaz.",
                    '{"aktarmasiz":true,"teklifler":[{"site":"ornek.com","tl":0}]}')
     rows = (d or {}).get("teklifler")
     by_site = {}
@@ -399,13 +445,14 @@ async def _main() -> int:
             p = await cache.get_json(f"price:{f}")
             bad += not p
             print(f"{f:10} {res[f]:11}", f"{p['tl']:>9.2f} TL  {p['tarih']}  {', '.join(p['siteler'])}" if p else "fiyat yok")
-    config.FLIGHT_WAIT = 70
+    config.FLIGHT_WAIT = 150
+    await cache.client().delete("flight:Antalya:İstanbul")          # önceki denemenin "yok" kaydı kalmasın
     print("İstanbul-Antalya uçak:", await flight("İstanbul", "Antalya"))
     await cache.close()
     return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     sys.exit(asyncio.run(_main()))
