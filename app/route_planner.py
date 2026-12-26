@@ -236,13 +236,18 @@ def range_factor(temp_c: Optional[float], wind_kmh: Optional[float]) -> float:
 
 
 def _charge_minutes(v: dict, kw: int, from_pct: float, to_pct: float) -> int:
-    """%10→80 süresinden orantılı; istasyon araçtan yavaşsa uzar; %80 üstü çok yavaş."""
-    base = v["dc10to80Min"] / 70.0           # % başına dakika (araç tam güçte)
-    speed = min(1.0, max(0.15, (kw or 50) / max(1, v["dcMaxKw"])))
-    a, b = from_pct, min(to_pct, 80)
-    m = max(0, b - a) * base / speed
+    """Yüzde başına iki süre vardır: aracın kendi hızı (%10-80 süresinden) ve istasyonun gücüyle o enerjinin dolması
+    (%7 kayıpla). Yavaş olan belirler; ikisi yakınsa şarj eğrisi yüzünden biraz uzar. %80 üstünde araç yavaşlar.
+    Süre uzun çıkarsa "bekleme ücreti başlıyor" uyarısı geç kalır; araç gücüne oranlamak bu yüzden bırakıldı."""
+    car = v["dc10to80Min"] / 70.0
+    station = v["batteryKwh"] * 0.01 * 1.07 / max(1, kw or 50) * 60
+
+    def per_pct(c: float) -> float:
+        return (c ** 4 + station ** 4) ** 0.25
+
+    m = max(0, min(to_pct, 80) - from_pct) * per_pct(car)
     if to_pct > 80:
-        m += (to_pct - 80) * base * 2.5 / speed
+        m += (to_pct - max(80, from_pct)) * per_pct(car * 2.5)
     return round(m)
 
 
