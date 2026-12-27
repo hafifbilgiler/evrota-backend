@@ -50,17 +50,17 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from . import agent, auth, bekleme, cache, campaign, config, crowd, db, epdk, google_auth, grid, iller, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, rehber, route_planner, ses, slack, slackbot, trip_cost, usage, watch
+from . import agent, auth, bekleme, cache, campaign, config, crowd, db, epdk, google_auth, grid, iller, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, rehber, route_planner, ses, slack, slackbot, trip_cost, usage, watch, yol
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.33.0"
+VERSION = "0.34.0"
 
 
 @asynccontextmanager
@@ -978,6 +978,20 @@ async def agent_chat(body: ChatIn, request: Request, device: str = Depends(auth.
            "saved": {k: v.model_dump() for k, v in (body.saved or {}).items() if k in ("ev", "is")}}
     lim = config.AGENT_DAILY_LIMIT_PREMIUM if await premium.is_premium(auth.owner_of(request)) else None
     return await agent.chat(device, [m.model_dump() for m in body.messages], ctx, _agent_stations, lim)
+
+
+@app.get("/yol/{x}/{y}")
+def yol_karo(x: int, y: int, device: str = Depends(auth.require_device)):
+    """Haritadaki arabayı yola oturtmak için z14 karodaki araba yolları."""
+    if not (0 <= x < 16384 and 0 <= y < 16384):
+        raise HTTPException(404, "Bulunamadı")
+    v = yol.karo(x, y)
+    if v is None:
+        raise HTTPException(404, "Yol verisi yüklü değil")
+    basit = {"Cache-Control": "private, max-age=2592000"}
+    if not v:
+        return Response(b"[]", media_type="application/json", headers=basit)
+    return Response(v, media_type="application/json", headers={**basit, "Content-Encoding": "gzip"})
 
 
 class SesIn(BaseModel):

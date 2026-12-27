@@ -103,6 +103,10 @@ gün planı. Hazır dosya yok: bir şehre ilk rota çizilince Gemini yazar, ikin
 tablosunda mevsim başına saklanır (`GUIDE_DAILY_CAP`: günde en fazla yeni şehir). Model: `GUIDE_GEMINI_MODEL` (boşsa `GEMINI_MODEL`).
 Sınama: `kubectl -n evrota exec deploy/evrota-api -- python -m app.rehber Antalya` (`--yenile` yeniden yazdırır)
 
+## Araba yolları (`app/yol.py`, `yol/`)
+Araç ekranında arabayı yola oturtmak için `GET /yol/{x}/{y}` (z14 karo). Veri OpenStreetMap (© katkıcıları, ODbL). Ev sunucusunda
+`yol/hazirla.py turkey.osm.pbf yol.db` ile üretilir, `yol/Dockerfile` ile `evrota-yol:TARİH` imajı olur; API pod'u açılırken kopyalar. Birkaç ayda bir yenilenir.
+
 ## Bekleme ücreti
 
 `data/bekleme_ucreti.json`: şarj bitip araç çekilmeyince firmanın kestiği ücret, firmanın kendi sayfasından kaynak ve tarihle. Rota

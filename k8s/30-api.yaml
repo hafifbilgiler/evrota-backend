@@ -12,9 +12,24 @@ spec:
     metadata:
       labels: { app: evrota-api }
     spec:
+      initContainers:
+        - name: yol                         # araba yolları (yol/hazirla.py); haritada arabayı yola oturtmak için
+          image: docker.io/hafifbilgiler/evrota-yol:20261227
+          imagePullPolicy: IfNotPresent
+          volumeMounts:
+            - { name: yol, mountPath: /yol }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 256Mi }
       containers:
         - name: api
-          image: docker.io/hafifbilgiler/evrota-backend:0.33.0
+          image: docker.io/hafifbilgiler/evrota-backend:0.34.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
@@ -88,6 +103,9 @@ spec:
               readOnly: true
             - name: tmp
               mountPath: /tmp
+            - name: yol
+              mountPath: /yol
+              readOnly: true
             - name: firebase                 # bildirimler: Firebase servis hesabı (secret yoksa bildirim kapalı)
               mountPath: /secrets/firebase
               readOnly: true
@@ -109,6 +127,8 @@ spec:
             periodSeconds: 30
       volumes:
         - name: tmp
+          emptyDir: {}
+        - name: yol
           emptyDir: {}
         - name: prices                     # /config: fiyatlar + mağaza
           projected:
