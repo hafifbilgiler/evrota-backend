@@ -77,6 +77,8 @@ def gemini_config(model: str, temperature: float, max_tokens: int, json_mode: bo
     else:
         cfg["thinkingConfig"] = {"thinkingLevel": GEMINI_THINKING_LEVEL}
     return cfg
+SES_PER_DEVICE = int(os.getenv("SES_PER_DEVICE", "60"))              # arabada sesli komut, cihaz başına günlük
+SES_DAILY = int(os.getenv("SES_DAILY", "1500"))                     # tüm kullanıcılar, günlük üst sınır (maliyet koruması)
 NEWS_MAX_PER_RUN = int(os.getenv("NEWS_MAX_PER_RUN", "60"))
 # PostgreSQL (kalıcı veri: profil, şarj kayıtları)
 DB_HOST = os.getenv("DB_HOST", "evrota-postgres")

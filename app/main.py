@@ -54,13 +54,13 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from . import agent, auth, bekleme, cache, campaign, config, crowd, db, epdk, google_auth, grid, iller, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, rehber, route_planner, slack, slackbot, trip_cost, usage, watch
+from . import agent, auth, bekleme, cache, campaign, config, crowd, db, epdk, google_auth, grid, iller, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, rehber, route_planner, ses, slack, slackbot, trip_cost, usage, watch
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.32.4"
+VERSION = "0.33.0"
 
 
 @asynccontextmanager
@@ -94,7 +94,8 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 async def hardening(request: Request, call_next):
     # Büyük gövdeleri reddet (ör. bildirim uçlarına çöp yükleme)
     cl = request.headers.get("content-length")
-    if cl and cl.isdigit() and int(cl) > config.MAX_BODY_BYTES:
+    limit = 420_000 if request.url.path == "/arac/ses" else config.MAX_BODY_BYTES          # kısa ses kaydı
+    if cl and cl.isdigit() and int(cl) > limit:
         return JSONResponse({"detail": "İstek çok büyük"}, status_code=413)
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -977,6 +978,19 @@ async def agent_chat(body: ChatIn, request: Request, device: str = Depends(auth.
            "saved": {k: v.model_dump() for k, v in (body.saved or {}).items() if k in ("ev", "is")}}
     lim = config.AGENT_DAILY_LIMIT_PREMIUM if await premium.is_premium(auth.owner_of(request)) else None
     return await agent.chat(device, [m.model_dump() for m in body.messages], ctx, _agent_stations, lim)
+
+
+class SesIn(BaseModel):
+    ses: str = Field(max_length=400_000)                     # base64, 16 kHz tek kanal 16 bit
+
+
+@app.post("/arac/ses")
+async def arac_ses(body: SesIn, device: str = Depends(auth.require_device)):
+    """Arabada sesli komut. Ses kaydedilmez."""
+    try:
+        return await ses.anla(body.ses, sorted(places.OPERATOR_NAMES), device)
+    except ses.SesHatasi as e:
+        raise HTTPException(e.code, e.text)
 
 
 @app.get("/vehicles/{vehicle_id}/insight")
