@@ -219,7 +219,7 @@ async def _ask(prompt: str, tokens: int) -> Optional[dict]:
 
 
 async def _find(client, name: str, yer: str, il: str) -> Optional[dict]:
-    """Yer haritada var mı ve gerçekten bu ilde mi. {"id", "lat", "lng"} ya da None. Koordinat yalnızca denetimde kullanılır, saklanmaz."""
+    """Yer haritada var mı ve gerçekten bu ilde mi. {"id", "lat", "lng"} ya da None. Koordinat rehbere yazılmaz (bkz. _coords)."""
     pts = [p for ring in iller.polys()[il] for p in ring]
     lats, lngs = [p[0] for p in pts], [p[1] for p in pts]
     key = {"X-Goog-Api-Key": config.GOOGLE_PLACES_API_KEY}
@@ -385,6 +385,34 @@ async def rehber(name: Optional[str], wait: float = WAIT) -> Optional[dict]:
         return None
 
 
+async def _coords(ids: list) -> dict:
+    """Yerlerin konumu, araç ekranındaki harita için. Google koordinatın en çok 30 gün saklanmasına izin veriyor: 29 gün Redis'te durur,
+    sonra yalnızca konum yeniden sorulur (en ucuz alan). Bulunamayan yer cevapta konumsuz gider."""
+    async def one(client, pid: str):
+        ck = f"yerkon:{pid}"
+        hit = await cache.get_json(ck)
+        if hit is not None:
+            return pid, hit
+        try:
+            r = await client.get(f"https://places.googleapis.com/v1/places/{pid}",
+                                 headers={"X-Goog-Api-Key": config.GOOGLE_PLACES_API_KEY, "X-Goog-FieldMask": "location"})
+            loc = (r.json().get("location") or {}) if r.status_code == 200 else {}
+        except Exception as e:
+            log.warning("Yer konumu hatası: %s", e)
+            loc = {}
+        if loc.get("latitude") is None:
+            await cache.set_json(ck, [], 3600)
+            return pid, []
+        pt = [loc["latitude"], loc["longitude"]]
+        await cache.set_json(ck, pt, 29 * 86400)
+        return pid, pt
+    ids = list(dict.fromkeys(i for i in ids if i))[:15]
+    if not ids or not config.GOOGLE_PLACES_API_KEY:
+        return {}
+    async with httpx.AsyncClient(timeout=6.0) as client:
+        return {k: v for k, v in await asyncio.gather(*(one(client, i) for i in ids)) if v}
+
+
 async def sehir(name: str, premium: bool) -> Optional[dict]:
     """None: böyle bir yer yok. {"durum": "hazir" | "hazirlaniyor" | "yok", ...}"""
     key = name if name in TATIL else iller.canonical(name)
@@ -394,9 +422,15 @@ async def sehir(name: str, premium: bool) -> Optional[dict]:
     c = await rehber(key)
     if not c:
         return {**base, "durum": "hazirlaniyor" if running(key) else "yok"}
-    out = {**base, "durum": "hazir", "sahne": c["sahne"], "lezzet": c["lezzet"], "gez": c["gez"]}
+    plan = c["plan"] if premium else {}
+    where = await _coords([x.get("placeId") for x in list(c["gez"]) + [y for v in plan.values() for y in v]])
+
+    def at(x: dict) -> dict:
+        pt = where.get(x.get("placeId"))
+        return {**x, "lat": pt[0], "lng": pt[1]} if pt else x
+    out = {**base, "durum": "hazir", "sahne": c["sahne"], "lezzet": c["lezzet"], "gez": [at(x) for x in c["gez"]]}
     if premium:
-        out["plan"] = c["plan"]
+        out["plan"] = {k: [at(x) for x in v] for k, v in plan.items()}
     else:
         out["planKilitli"] = True
         out["planlar"] = list(c["plan"])          # yalnızca hangi günlerin olduğu; yer adları gönderilmez
