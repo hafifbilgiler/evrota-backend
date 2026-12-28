@@ -12,6 +12,14 @@ const OYNAT = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><
 
 function kopya(string $ad): string { return dirname(__DIR__, 2) . '/evrota-veri/' . $ad . '.json'; }
 
+/** Adresten gelen il adı yalnızca 81 ilden biriyse geçer; başka her şey (dizi, satır sonu, uydurma ad) reddedilir. */
+function ilAdi($s): ?string {
+    static $l = null;
+    if (!is_string($s) || !preg_match('/\A[a-z]{2,20}\z/', $s)) return null;
+    $l ??= json_decode((string)file_get_contents(dirname(__DIR__) . '/data/iller.json'), true) ?: [];
+    return isset($l[$s]) ? $s : null;
+}
+
 /** $ad: ozet, noktalar, fiyatlar, il-ankara */
 function ham(string $ad): ?string {
     $f = kopya($ad);

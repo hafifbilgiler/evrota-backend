@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/inc/ortak.php';
-$s = $_GET['il'] ?? '';
-$v = preg_match('/^[a-z]{2,20}$/', $s) ? veri('il-' . $s) : null;
+$s = ilAdi($_GET['il'] ?? '');
+$v = $s !== null ? veri('il-' . $s) : null;
 if (!$v) { http_response_code(404); readfile(__DIR__ . '/404.html'); exit; }
 $ad = $v['ad']; $de = de($ad); $o = veri('ozet');
 $ilk = $v['firmalar'][0] ?? null;
