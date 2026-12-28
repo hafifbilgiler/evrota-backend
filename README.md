@@ -108,7 +108,7 @@ Araç ekranında arabayı yola oturtmak için `GET /yol/{x}/{y}` (z14 karo). Ver
 `yol/hazirla.py turkey.osm.pbf yol.db` ile üretilir, `yol/Dockerfile` ile `evrota-yol:TARİH` imajı olur; API pod'u açılırken kopyalar. Birkaç ayda bir yenilenir.
 
 ## Web sitesi (`site/`, `app/site.py`)
-evrota.app Hostinger'da durur (`~/domains/evrota.app/public_html`), kaynağı `site/`. Harita, il ve fiyat sayfaları PHP'dir; veriyi şifresiz
+evrota.app Hostinger'da durur (`~/domains/evrota.app/public_html`), kaynağı `site/`, yüklemesi `scripts/site_yukle.sh`. Harita, il ve fiyat sayfaları PHP'dir; veriyi şifresiz
 `/site/ozet`, `/site/noktalar`, `/site/il/{ad}`, `/site/fiyatlar` uçlarından alır, altı saat `~/domains/evrota.app/evrota-veri` içinde saklar.
 İçerik yalnızca EPDK resmi listesi ve firma tarifeleridir, Google verisi verilmez.
 
