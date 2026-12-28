@@ -107,6 +107,15 @@ Sınama: `kubectl -n evrota exec deploy/evrota-api -- python -m app.rehber Antal
 Araç ekranında arabayı yola oturtmak için `GET /yol/{x}/{y}` (z14 karo). Veri OpenStreetMap (© katkıcıları, ODbL). Ev sunucusunda
 `yol/hazirla.py turkey.osm.pbf yol.db` ile üretilir, `yol/Dockerfile` ile `evrota-yol:TARİH` imajı olur; API pod'u açılırken kopyalar. Birkaç ayda bir yenilenir.
 
+## Web sitesi (`site/`, `app/site.py`)
+evrota.app Hostinger'da durur (`~/domains/evrota.app/public_html`), kaynağı `site/`. Harita, il ve fiyat sayfaları PHP'dir; veriyi şifresiz
+`/site/ozet`, `/site/noktalar`, `/site/il/{ad}`, `/site/fiyatlar` uçlarından alır, altı saat `~/domains/evrota.app/evrota-veri` içinde saklar.
+İçerik yalnızca EPDK resmi listesi ve firma tarifeleridir, Google verisi verilmez.
+
+## Şarj tarifeleri (`app/tarife.py`)
+Başlangıç değerleri `k8s/20-configmap-prices.yaml`; her firmaya haftada bir Gemini + Google Search ile bakılır. İki site aynı fiyatı söylemeli,
+farklı fiyat ertesi gün ikinci sorguda da aynı çıkarsa yayına girer ve Slack'e yazılır. Sınama: `kubectl -n evrota exec deploy/evrota-api -- python -m app.tarife ZES`
+
 ## Bekleme ücreti
 
 `data/bekleme_ucreti.json`: şarj bitip araç çekilmeyince firmanın kestiği ücret, firmanın kendi sayfasından kaynak ve tarihle. Rota

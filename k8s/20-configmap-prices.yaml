@@ -92,8 +92,7 @@ data:
           {
             "name": "TÜVTÜRK",
             "dcTlKwh": 11.8,
-            "acTlKwh": 8.45,
-            "not": "Ekim 2026'da eklendi"
+            "acTlKwh": 8.45
           }
         ]
       }

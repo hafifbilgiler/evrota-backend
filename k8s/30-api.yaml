@@ -29,7 +29,7 @@ spec:
             limits: { memory: 256Mi }
       containers:
         - name: api
-          image: docker.io/hafifbilgiler/evrota-backend:0.34.0
+          image: docker.io/hafifbilgiler/evrota-backend:0.35.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000

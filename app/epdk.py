@@ -29,28 +29,61 @@ _SOCKET = {"AC_TYPE2": "Type 2", "DC_CCS": "CCS2", "DC_CHADEMO": "CHAdeMO", "AC_
 
 # EPDK'daki şirket unvanından fiyat tablosundaki firma adı (küçük harf, Türkçe kurallarla)
 _TITLE_OPS = [
-    ("ZES", r"\bzes\b|zorlu"), ("Eşarj", r"e-?[şs]arj|enerjisa"), ("Trugo", r"trugo|togg"),
+    ("ZES", r"\bzes\b|zorlu|electr[iı]p"), ("Eşarj", r"e-?[şs]arj|enerjisa"), ("Trugo", r"trugo|togg"),
     ("Voltrun", r"voltrun"), ("Sharz", r"sharz"), ("Tesla", r"tesla"), ("Shell Recharge", r"shell"),
-    ("Opet", r"\bopet\b"), ("Petrol Ofisi", r"petrol ofisi"), ("Aksa", r"\baksa\b"), ("Astor", r"astor"),
+    ("Opet", r"\bopet\b"), ("Petrol Ofisi", r"petrol ofisi"), ("D-Charge", r"d-?charge|do[ğg]u[şs] [şs]arj"), ("TÜVTÜRK", r"t[üu]vt[üu]rk"), ("Aksa", r"\baksa\b"), ("Astor", r"astor"),
     ("Beefull", r"beefull"), ("WAT Mobilite", r"\bwat\b"), ("G-charge", r"g-?charge|gersan"),
-    ("Otopriz", r"otopriz"), ("Enyakıt", r"enyak[ıi]t"), ("Kalyon", r"kalyon|oncharge"),
+    ("Otopriz", r"otopriz"), ("Enyakıt", r"en ?yak[ıi]t"), ("Kalyon", r"kalyon|oncharge"),
     ("Mypower", r"my ?power"), ("EVBox", r"evbox"), ("Ionity", r"ionity"),
 ]
 _TITLE_RE = [(n, re.compile(rx)) for n, rx in _TITLE_OPS]
 
 _count_cache = {"n": 0, "t": 0.0}
+DONE = "epdk:done:marka"  # içe aktarma kuralı değişince adı değişir, katalog açılışta yeniden okunur
 
 
 def tr_lower(s: str) -> str:
     return (s or "").replace("I", "ı").replace("İ", "i").lower()
 
 
-def operator_for(title: str, name: str) -> str:
-    t = tr_lower(title)
-    for n, rx in _TITLE_RE:
-        if rx.search(t):
-            return n
+def operator_for(title: str, name: str, brand: str = "") -> str:
+    """Firma adı: şirket unvanı, sonra EPDK'daki marka (ZES'in unvanı "Electrip", Otopriz'inki başka bir şirket), sonra istasyon adı."""
+    for t in (tr_lower(title), tr_lower(brand)):
+        for n, rx in _TITLE_RE:
+            if rx.search(t):
+                return n
     return places.operator_of(name)
+
+
+_LEGAL = re.compile(r"\b(san(ayi)?|tic(aret)?|ltd|limited|şti|şirketi|a\.?ş|anonim|tm|yatırım(ları)?|sistemleri|hizmetleri|teknolojileri|pazarlama)\b.*$")
+
+
+_EN = re.compile(r"[wqx]|charg|vehic|scien|energ|electr|magic|line$|minus|multi|mithra|epsis|gio|quik|meis|fortis|solarg", re.I)
+
+
+def title_case(s: str) -> str:
+    """BÜYÜK yazılmış adı okunur hale getirir: "KADIKÖY ÇARŞI AVM" → "Kadıköy Çarşı Avm"; İngilizce kelimede I, ı olmaz."""
+    out = []
+    for w in s.split():
+        low = w.lower() if _EN.search(w) else tr_lower(w)
+        m = re.search(r"\w", low)
+        i = m.start() if m else 0
+        out.append(low[:i] + ({"i": "İ", "ı": "I"}.get(low[i:i + 1], low[i:i + 1].upper()) if not _EN.search(w) else low[i:i + 1].upper()) + low[i + 1:])
+    return " ".join(out)
+
+
+def brand_label(operator: str, brand: str, title: str) -> str:
+    """Sitede gösterilen firma adı. Bilinen firmaysa o; değilse EPDK'daki marka, hepsi büyük ya da küçük harfse düzeltilmiş."""
+    if operator != "Diğer":
+        return {"Kalyon": "Oncharge", "Enyakıt": "En Yakıt", "Aksa": "Aksa Şarj"}.get(operator, operator)
+    b = re.sub(r"\s+", " ", brand or "").strip()
+    if not b or len(b) > 28:
+        b = _LEGAL.sub("", tr_lower(re.sub(r"\s+", " ", b or title))).strip(" ,.-")
+        b = " ".join(b.split()[:3])
+    if b == b.lower() or (b == b.upper() and len(b) > 4):
+        b = title_case(b)
+    b = re.sub(r"\s+(ve|ŞARJ İSTASYONLARI|Şarj İstasyonları)$", "", b).strip(" ,.-")
+    return b or "Diğer"
 
 
 def _kw(v) -> float:
@@ -101,7 +134,8 @@ def build_sites(rows: list) -> list:
         if site is None:
             name = (r.get("sarjIstasyonuAdi") or "Şarj istasyonu").strip()
             site = {"id": _site_id(r.get("sarjIstasyonuNo")), "name": name, "title": title,
-                    "operator": operator_for(title, name), "address": (r.get("adres") or "").strip(),
+                    "operator": operator_for(title, name, r.get("marka") or ""),
+                    "brand": (r.get("marka") or "").strip(), "address": (r.get("adres") or "").strip(),
                     "lat": lat, "lng": lng, "_conn": Counter(), "green": False, "units": 0}
             cells.setdefault(ck, []).append(site)
             sites.append(site)
@@ -116,6 +150,7 @@ def build_sites(rows: list) -> list:
     for s in sites:
         conn = [{"type": t, "kw": kw, "count": n, "available": None, "outOfService": None}
                 for (t, kw), n in sorted(s.pop("_conn").items(), key=lambda x: -x[0][1])]
+        s["brand"] = brand_label(s["operator"], s["brand"], s["title"])
         s["connectors"] = conn
         s["total"] = sum(c["count"] for c in conn)
         s["max_kw"] = max([c["kw"] for c in conn] or [0])
@@ -145,17 +180,17 @@ async def import_now() -> int:
     sites = build_sites(rows)
     started = time.time()
     vals = [(s["id"], s["name"][:200], s["operator"], s["title"][:300], s["address"][:300], s["lat"], s["lng"],
-             json.dumps(s["connectors"], ensure_ascii=False), s["total"], s["max_kw"], s["green"], s["units"])
+             json.dumps(s["connectors"], ensure_ascii=False), s["total"], s["max_kw"], s["green"], s["units"], s["brand"][:60])
             for s in sites]
     async with db._pool.acquire() as c:
         async with c.transaction():
             await c.executemany("""INSERT INTO epdk_sites (id, name, operator, title, address, lat, lng, connectors,
-                                       total, max_kw, green, units, seen_at)
-                                   VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12, now())
+                                       total, max_kw, green, units, brand, seen_at)
+                                   VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13, now())
                                    ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, operator=EXCLUDED.operator,
                                        title=EXCLUDED.title, address=EXCLUDED.address, lat=EXCLUDED.lat, lng=EXCLUDED.lng,
                                        connectors=EXCLUDED.connectors, total=EXCLUDED.total, max_kw=EXCLUDED.max_kw,
-                                       green=EXCLUDED.green, units=EXCLUDED.units, seen_at=now()""", vals)
+                                       green=EXCLUDED.green, units=EXCLUDED.units, brand=EXCLUDED.brand, seen_at=now()""", vals)
             await c.execute("DELETE FROM epdk_sites WHERE seen_at < now() - interval '2 days'")
     _count_cache.update(n=len(sites), t=time.time())
     other = Counter(s["title"] for s in sites if s["operator"] == "Diğer")
@@ -248,10 +283,10 @@ async def loop() -> None:
     while True:
         try:
             r = cache.client()
-            if config.EPDK_CATALOG and r is not None and not await r.exists("epdk:done") \
+            if config.EPDK_CATALOG and r is not None and not await r.exists(DONE) \
                     and await r.set("epdk:lock", "1", nx=True, ex=1800):
                 n = await import_now()
-                await r.set("epdk:done", str(n), ex=(20 if n else 2) * 3600)
+                await r.set(DONE, str(n), ex=(20 if n else 2) * 3600)
         except asyncio.CancelledError:
             raise
         except Exception as e:

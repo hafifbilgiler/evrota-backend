@@ -316,6 +316,8 @@ async def merged_prices() -> dict:
         fuel.update(source="İstanbul pompa fiyatı", updated=min(dates))
     if d:
         d["fuel"] = fuel
+        from . import tarife                               # tarife bu modülü kullanıyor, döngü olmasın
+        d["charging"] = await tarife.apply(d.get("charging") or {})
     return d
 
 

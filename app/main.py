@@ -54,13 +54,13 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from . import agent, auth, bekleme, cache, campaign, config, crowd, db, epdk, google_auth, grid, iller, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, rehber, route_planner, ses, slack, slackbot, trip_cost, usage, watch, yol
+from . import agent, auth, bekleme, cache, campaign, config, crowd, db, epdk, google_auth, grid, iller, reliability, insights, news, occupancy, places, alerts, premium, profile_ai, push, rehber, route_planner, ses, site, slack, slackbot, tarife, trip_cost, usage, watch, yol
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)   # istek URL'lerini (anahtar vb.) loglama
 log = logging.getLogger("evrota")
 
-VERSION = "0.34.0"
+VERSION = "0.35.0"
 
 
 @asynccontextmanager
@@ -74,7 +74,9 @@ async def lifespan(_: FastAPI):
     epdk_task = asyncio.create_task(epdk.loop())         # EPDK resmi istasyon kataloğu (gecede bir)
     price_task = asyncio.create_task(trip_cost.loop())   # akaryakıt ve köprü fiyatları (günde / haftada bir)
     wait_task = asyncio.create_task(bekleme.loop())      # bekleme (işgaliye) ücretleri: ayda bir kontrol
+    tariff_task = asyncio.create_task(tarife.loop())     # şarj firmalarının tarifesi: haftada bir kontrol
     yield
+    tariff_task.cancel()
     wait_task.cancel()
     price_task.cancel()
     watcher.cancel()
@@ -217,6 +219,42 @@ async def prices(_: str = Depends(auth.require_device)):
     if not data:
         raise HTTPException(503, "Fiyat bilgisi henüz tanımlı değil")
     return {**data, "bekleme": bekleme.table()}
+
+
+# ── evrota.app (şifresiz, herkese açık resmi veri) ─────────────
+_SITE_SLUG = re.compile(r"^[a-z]{2,20}$")
+
+
+def _site(v):
+    if v is None:
+        raise HTTPException(503, "Veri hazırlanıyor")
+    return v
+
+
+@app.get("/site/ozet")
+async def site_ozet():
+    return _site(await site.ozet())
+
+
+@app.get("/site/noktalar")
+async def site_noktalar():
+    return _site(await site.noktalar())
+
+
+@app.get("/site/fiyatlar")
+async def site_fiyatlar():
+    return await site.fiyatlar()
+
+
+@app.get("/site/il/{ad}")
+async def site_il(ad: str):
+    if not _SITE_SLUG.match(ad):
+        raise HTTPException(404, "Bulunamadı")
+    _site(await site.ozet())
+    v = await site.il(ad)
+    if v is None:
+        raise HTTPException(404, "Bulunamadı")
+    return v
 
 
 # ── Mağaza ─────────────────────────────────────────────────────

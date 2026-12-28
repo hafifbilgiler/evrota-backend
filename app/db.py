@@ -159,6 +159,7 @@ CREATE TABLE IF NOT EXISTS epdk_sites (
     seen_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS epdk_sites_latlng ON epdk_sites (lat, lng);
+ALTER TABLE epdk_sites ADD COLUMN IF NOT EXISTS brand TEXT NOT NULL DEFAULT '';
 """
 
 

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- Android uygulama simgesiyle aynı: lacivert zemin, camgöbeği→mavi şimşek, yeşil kenar -->
+  <defs>
+    <linearGradient id="zemin" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#12305E"/><stop offset="1" stop-color="#070B14"/>
+    </linearGradient>
+    <linearGradient id="simsek" x1="40" y1="26" x2="70" y2="82" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#00E5FF"/><stop offset="1" stop-color="#2D7CFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" rx="26" fill="url(#zemin)"/>
+  <circle cx="54" cy="54" r="30" fill="none" stroke="#00E5FF" stroke-opacity=".2" stroke-width="1.5"/>
+  <path d="M60 26 L38 58 L52 58 L46 82 L71 47 L57 47 L63 26 Z" fill="url(#simsek)" stroke="#B6FF3C" stroke-width="2" stroke-linejoin="round"/>
+</svg>

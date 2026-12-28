@@ -1,0 +1,40 @@
+# EVrota — evrota.app
+Options -Indexes
+ErrorDocument 404 /404.html
+DirectoryIndex index.html
+
+RewriteEngine On
+# Her zaman HTTPS ve www olmadan
+RewriteCond %{HTTPS} off [OR]
+RewriteCond %{HTTP_HOST} ^www\. [NC]
+RewriteRule ^ https://evrota.app%{REQUEST_URI} [L,R=301]
+# Şarj haritası ve fiyatlar
+RewriteRule ^inc/ - [F]
+RewriteRule ^veri/([a-z-]+)$ veri.php?d=$1 [L]
+RewriteRule ^sarj-istasyonlari/?$ istasyonlar.php [L]
+RewriteRule ^sarj-istasyonlari/([a-z]+)/?$ il.php?il=$1 [L]
+RewriteRule ^sarj-fiyatlari/?$ fiyatlar.php [L]
+# Uzantısız adresler: /gizlilik -> gizlilik.html
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}.html -f
+RewriteRule ^([a-z0-9-]+)/?$ $1.html [L]
+# .html ile gelinirse temiz adrese yönlendir
+RewriteCond %{THE_REQUEST} \s/([a-z0-9-]+)\.html[\s?] [NC]
+RewriteRule ^ /%1 [L,R=301]
+
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "geolocation=(), camera=(), microphone=()"
+</IfModule>
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 7 days"
+  ExpiresByType image/svg+xml "access plus 30 days"
+  ExpiresByType application/javascript "access plus 7 days"
+  ExpiresByType text/javascript "access plus 7 days"
+  ExpiresByType image/jpeg "access plus 30 days"
+  ExpiresByType text/html "access plus 10 minutes"
+</IfModule>

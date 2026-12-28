@@ -38,6 +38,7 @@ OPERATORS = [
     ("Astor", r"astor"), ("Beefull", r"beefull"), ("WAT Mobilite", r"\bwat\b"), ("G-charge", r"g-?charge"),
     ("EVBox", r"evbox"), ("Otopriz", r"otopriz"), ("Enyakıt", r"enyak[ıi]t"), ("Ionity", r"ionity"),
     ("Togg Trugo", r"togg"), ("Kalyon", r"kalyon|oncharge"), ("Mypower", r"mypower"),
+    ("D-Charge", r"\bd-?charge\b"), ("TÜVTÜRK", r"t[üu]vt[üu]rk"),
 ]
 _OP_RE = [(name, re.compile(rx, re.I)) for name, rx in OPERATORS]
 OPERATOR_NAMES = sorted({n for n, _ in OPERATORS if n != "Togg Trugo"})
